@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 
@@ -256,9 +257,19 @@ type App struct {
 	cachedDiffKey   string
 	cachedDiffAt    time.Time
 	cachedDiffs     []worktree.FileDiff
-	cachedStatusKey string
-	cachedStatusAt  time.Time
-	cachedStatus    worktree.DetailedGitStatus
+	cachedStatusKey      string
+	cachedStatusAt       time.Time
+	cachedStatus         worktree.DetailedGitStatus
+	cachedExplorerKey    string
+	cachedExplorerAt     time.Time
+	cachedExplorer       []worktree.ExplorerEntry
+	cachedPreviewKey     string
+	cachedPreviewAt      time.Time
+	cachedPreviewContent string
+	cachedPreviewLines   int
+	cachedPreviewBin     bool
+	cachedPreviewErr     error
+	cachedCommitDiffs    map[string][]worktree.FileDiff
 
 	Media *MediaCache
 }
@@ -338,6 +349,8 @@ func NewApp(engine *agent.Engine) *App {
 func (a *App) InvalidateGitDockCache() {
 	a.cachedDiffKey = ""
 	a.cachedStatusKey = ""
+	a.cachedExplorerKey = ""
+	a.cachedPreviewKey = ""
 }
 
 func (a *App) gitDockCacheSignature(ws string, t *agent.Thread) string {
@@ -367,6 +380,52 @@ func (a *App) cachedGitStatus(ws string, t *agent.Thread) worktree.DetailedGitSt
 	a.cachedStatusKey = sig
 	a.cachedStatusAt = time.Now()
 	return a.cachedStatus
+}
+
+func (a *App) cachedExplorerEntries(ws string, t *agent.Thread) []worktree.ExplorerEntry {
+	var collapsedKeys []string
+	for k, v := range a.ExplorerCollapsed {
+		if v {
+			collapsedKeys = append(collapsedKeys, k)
+		}
+	}
+	sort.Strings(collapsedKeys)
+	sig := fmt.Sprintf("%s|%t|%s|%s|%s", ws, a.ExplorerShowHidden, a.ExplorerFilter, strings.Join(collapsedKeys, ","), a.gitDockCacheSignature(ws, t))
+	if a.cachedExplorerKey == sig && time.Since(a.cachedExplorerAt) < 1500*time.Millisecond {
+		return a.cachedExplorer
+	}
+	a.cachedExplorer = worktree.BuildExplorerEntries(ws, a.ExplorerCollapsed, a.ExplorerShowHidden, a.ExplorerFilter)
+	a.cachedExplorerKey = sig
+	a.cachedExplorerAt = time.Now()
+	return a.cachedExplorer
+}
+
+func (a *App) cachedPreviewFile(ws, relPath string, maxLines int, t *agent.Thread) (string, int, bool, error) {
+	sig := fmt.Sprintf("%s|%s|%d|%s", ws, relPath, maxLines, a.gitDockCacheSignature(ws, t))
+	if a.cachedPreviewKey == sig && time.Since(a.cachedPreviewAt) < 1500*time.Millisecond {
+		return a.cachedPreviewContent, a.cachedPreviewLines, a.cachedPreviewBin, a.cachedPreviewErr
+	}
+	content, totalLines, isBin, err := worktree.ReadPreviewFile(ws, relPath, maxLines)
+	a.cachedPreviewContent = content
+	a.cachedPreviewLines = totalLines
+	a.cachedPreviewBin = isBin
+	a.cachedPreviewErr = err
+	a.cachedPreviewKey = sig
+	a.cachedPreviewAt = time.Now()
+	return content, totalLines, isBin, err
+}
+
+func (a *App) cachedCommitDiff(ws, hash string) []worktree.FileDiff {
+	if a.cachedCommitDiffs == nil || len(a.cachedCommitDiffs) > 64 {
+		a.cachedCommitDiffs = map[string][]worktree.FileDiff{}
+	}
+	key := ws + "|" + hash
+	if diffs, ok := a.cachedCommitDiffs[key]; ok {
+		return diffs
+	}
+	diffs := worktree.CommitDiff(ws, hash)
+	a.cachedCommitDiffs[key] = diffs
+	return diffs
 }
 
 func (a *App) OpenDock(tab DockTabKind) {

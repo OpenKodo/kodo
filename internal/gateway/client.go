@@ -25,12 +25,14 @@ type ImageURL struct {
 }
 
 type Message struct {
-	Role       string        `json:"role"`
-	Content    string        `json:"-"`
-	Parts      []ContentPart `json:"-"` // When non-empty, marshals as multimodal content array
-	ToolCalls  []ToolCall    `json:"tool_calls,omitempty"`
-	ToolCallID string        `json:"tool_call_id,omitempty"`
-	Name       string        `json:"name,omitempty"`
+	Role              string        `json:"role"`
+	Content           string        `json:"-"`
+	Parts             []ContentPart `json:"-"` // When non-empty, marshals as multimodal content array
+	ToolCalls         []ToolCall    `json:"tool_calls,omitempty"`
+	ToolCallID        string        `json:"tool_call_id,omitempty"`
+	Name              string        `json:"name,omitempty"`
+	Thinking          string        `json:"-"` // In-memory Anthropic thinking block content
+	ThinkingSignature string        `json:"-"` // In-memory Anthropic thinking block signature
 }
 
 func (m Message) MarshalJSON() ([]byte, error) {
@@ -143,12 +145,13 @@ type StreamCallbacks struct {
 }
 
 type StreamResult struct {
-	Content   string
-	Reasoning string
-	ToolCalls []ToolCall
-	Usage     Usage
-	TTFT      time.Duration
-	Latency   time.Duration
+	Content           string
+	Reasoning         string
+	ThinkingSignature string
+	ToolCalls         []ToolCall
+	Usage             Usage
+	TTFT              time.Duration
+	Latency           time.Duration
 }
 
 // ChatOptions specifies provider-specific routing, wire format, auth, and reasoning depth.
@@ -262,20 +265,26 @@ func (c *Client) StreamChatWithOptions(ctx context.Context, opts ChatOptions, me
 	return c.streamOpenAIChat(ctx, baseURL, apiKey, opts, messages, tools, cb)
 }
 
+func isOpenAIReasoningModel(model string) bool {
+	lid := strings.ToLower(strings.TrimSpace(model))
+	return lid == "o1" || strings.HasPrefix(lid, "o1-") ||
+		lid == "o3" || strings.HasPrefix(lid, "o3-") ||
+		lid == "o4" || strings.HasPrefix(lid, "o4-") ||
+		strings.HasPrefix(lid, "gpt-5")
+}
+
 func (c *Client) streamOpenAIChat(ctx context.Context, baseURL, apiKey string, opts ChatOptions, messages []Message, tools []ToolDef, cb StreamCallbacks) (*StreamResult, error) {
-	temp := 0.2
 	reqBody := chatRequest{
-		Model:       opts.Model,
-		Messages:    messages,
-		Tools:       tools,
-		Stream:      true,
-		Temperature: &temp,
+		Model:    opts.Model,
+		Messages: messages,
+		Tools:    tools,
+		Stream:   true,
 	}
 	// OpenAI-compatible usage in final SSE chunk
 	if opts.ProviderID != "ollama" {
 		reqBody.StreamOptions = &streamOpts{IncludeUsage: true}
 	}
-	if opts.CacheKey != "" && (opts.ProviderID == "openkodo" || opts.ProviderID == "deepseek" || opts.ProviderID == "") {
+	if opts.CacheKey != "" && (opts.ProviderID == "openkodo" || opts.ProviderID == "openai" || opts.ProviderID == "deepseek" || opts.ProviderID == "") {
 		reqBody.PromptCacheKey = opts.CacheKey
 	}
 	if opts.SupportsReasoning && opts.ReasoningEffort != "" && opts.ReasoningEffort != "off" {
@@ -287,6 +296,10 @@ func (c *Client) streamOpenAIChat(ctx context.Context, baseURL, apiKey string, o
 		if opts.ProviderID == "openkodo" || opts.ProviderID == "openai" || opts.ProviderID == "openrouter" || strings.HasPrefix(opts.Model, "o") || strings.HasPrefix(opts.Model, "gpt-5") {
 			reqBody.ReasoningEffort = eff
 		}
+	}
+	if reqBody.ReasoningEffort == "" && !isOpenAIReasoningModel(opts.Model) {
+		temp := 0.2
+		reqBody.Temperature = &temp
 	}
 
 	payload, err := json.Marshal(reqBody)
@@ -460,6 +473,13 @@ func (c *Client) streamAnthropic(ctx context.Context, baseURL, apiKey string, op
 		}
 		if m.Role == "assistant" {
 			var blocks []map[string]any
+			if m.Thinking != "" && m.ThinkingSignature != "" {
+				blocks = append(blocks, map[string]any{
+					"type":      "thinking",
+					"thinking":  m.Thinking,
+					"signature": m.ThinkingSignature,
+				})
+			}
 			if strings.TrimSpace(m.Content) != "" {
 				blocks = append(blocks, map[string]any{"type": "text", "text": m.Content})
 			}
@@ -540,6 +560,7 @@ func (c *Client) streamAnthropic(ctx context.Context, baseURL, apiKey string, op
 		}
 	}
 	if len(anthTools) > 0 {
+		anthTools[len(anthTools)-1]["cache_control"] = map[string]string{"type": "ephemeral"}
 		wire["tools"] = anthTools
 	}
 	if opts.SupportsReasoning && opts.ReasoningEffort != "" && opts.ReasoningEffort != "off" {
@@ -596,7 +617,7 @@ func (c *Client) streamAnthropic(ctx context.Context, baseURL, apiKey string, op
 	}
 
 	res := &StreamResult{}
-	var contentBuf, reasonBuf strings.Builder
+	var contentBuf, reasonBuf, sigBuf strings.Builder
 	tcByBlock := map[int]*ToolCall{}
 	var blockOrder []int
 	gotFirst := false
@@ -640,6 +661,7 @@ func (c *Client) streamAnthropic(ctx context.Context, baseURL, apiKey string, op
 				Type        string `json:"type"`
 				Text        string `json:"text"`
 				Thinking    string `json:"thinking"`
+				Signature   string `json:"signature"`
 				PartialJSON string `json:"partial_json"`
 			} `json:"delta"`
 			Usage *struct {
@@ -687,6 +709,10 @@ func (c *Client) streamAnthropic(ctx context.Context, baseURL, apiKey string, op
 						cb.OnReasoning(ev.Delta.Thinking)
 					}
 				}
+			case "signature_delta":
+				if ev.Delta.Signature != "" {
+					sigBuf.WriteString(ev.Delta.Signature)
+				}
 			case "input_json_delta":
 				if tc, ok := tcByBlock[ev.Index]; ok && ev.Delta.PartialJSON != "" {
 					tc.Function.Arguments += ev.Delta.PartialJSON
@@ -705,6 +731,7 @@ func (c *Client) streamAnthropic(ctx context.Context, baseURL, apiKey string, op
 
 	res.Content = contentBuf.String()
 	res.Reasoning = reasonBuf.String()
+	res.ThinkingSignature = sigBuf.String()
 	res.Latency = time.Since(start)
 	res.Usage.TotalTokens = res.Usage.PromptTokens + res.Usage.CompletionTokens
 	for _, idx := range blockOrder {
