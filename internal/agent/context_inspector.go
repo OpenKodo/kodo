@@ -550,10 +550,12 @@ func (e *Engine) PruneContextItem(threadID, itemID string) (int, string) {
 				}
 			}
 		}
+		t.readCache.Clear()
 
 	case strings.HasPrefix(itemID, "toolres:"):
 		// Replace tool output payload with a 7-token placeholder while preserving ToolCallID wire validity!
 		t.Messages[target.MsgIdx].Content = prunedToolPlaceholder
+		t.readCache.Clear()
 
 	case strings.HasPrefix(itemID, "turn:"):
 		if target.TurnIdx >= 0 && target.TurnIdx < len(t.Turns) && len(t.Turns) > 1 {
@@ -570,6 +572,7 @@ func (e *Engine) PruneContextItem(threadID, itemID string) (int, string) {
 					t.Turns[i].PreMessageCount = max(1, t.Turns[i].PreMessageCount-dropped)
 				}
 			}
+			t.readCache.Clear()
 		}
 	}
 
@@ -663,6 +666,7 @@ func (e *Engine) PruneLargeToolOutputs(threadID string) int {
 		}
 	}
 	if count > 0 {
+		t.readCache.Clear()
 		t.LastNotice = fmt.Sprintf("Pruned %d large tool output(s) (-%d tokens)", count, freed)
 		e.persistLocked()
 	}

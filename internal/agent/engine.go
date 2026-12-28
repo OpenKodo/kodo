@@ -1337,9 +1337,7 @@ func (e *Engine) DeleteThread(threadID string) bool {
 		target.cancel()
 	}
 	for _, tab := range target.PTYTabs {
-		if tab.Session != nil {
-			tab.Session.Close()
-		}
+		tab.Close()
 	}
 	repoDir := e.Config.Workspace
 	wtPath := target.Workspace
@@ -1766,6 +1764,17 @@ func (e *Engine) DeleteTurn(threadID string, turnIdx int) {
 	e.notify()
 }
 
+func safeCompactionTailStart(msgs []gateway.Message, keepTail int) int {
+	if len(msgs) <= keepTail+2 {
+		return 1
+	}
+	tailStart := len(msgs) - keepTail
+	for tailStart > 1 && msgs[tailStart].Role == "tool" {
+		tailStart--
+	}
+	return tailStart
+}
+
 // CompactThread runs prefix-preserving sliding-tail compaction using Economy/fast model.
 func (e *Engine) CompactThread(threadID string) {
 	go func() {
@@ -1777,15 +1786,19 @@ func (e *Engine) CompactThread(threadID string) {
 				break
 			}
 		}
-		if t == nil || len(t.Messages) <= 6 {
-			if t != nil {
-				t.LastNotice = "Context already compact"
-			}
+		if t == nil || t.Status == StatusWorking || t.Status == StatusApproval {
+			e.mu.Unlock()
+			return
+		}
+		tailStart := safeCompactionTailStart(t.Messages, 4)
+		if tailStart <= 1 {
+			t.LastNotice = "Context already compact"
 			e.mu.Unlock()
 			e.notify()
 			return
 		}
-		middle := append([]gateway.Message(nil), t.Messages[1:len(t.Messages)-4]...)
+		origLen := len(t.Messages)
+		middle := append([]gateway.Message(nil), t.Messages[1:tailStart]...)
 		opts := e.quickModelOptionsLocked(t)
 		gw := e.Gateway
 		e.mu.Unlock()
@@ -1813,9 +1826,9 @@ func (e *Engine) CompactThread(threadID string) {
 		e.mu.Lock()
 		if err != nil {
 			t.LastNotice = "Compact skipped: " + err.Error()
-		} else if len(t.Messages) > 6 {
-			tail := append([]gateway.Message(nil), t.Messages[len(t.Messages)-4:]...)
-			compacted := make([]gateway.Message, 0, 6)
+		} else if len(t.Messages) == origLen && t.Status != StatusWorking && t.Status != StatusApproval && tailStart > 1 && tailStart < len(t.Messages) {
+			tail := append([]gateway.Message(nil), t.Messages[tailStart:]...)
+			compacted := make([]gateway.Message, 0, len(tail)+2)
 			compacted = append(compacted, t.Messages[0]) // Frozen system prompt preserved!
 			compacted = append(compacted, gateway.Message{
 				Role:    "assistant",
@@ -1824,6 +1837,14 @@ func (e *Engine) CompactThread(threadID string) {
 			compacted = append(compacted, tail...)
 			t.Messages = compacted
 			t.CompactCount++
+			t.readCache.Clear()
+			for _, tr := range t.Turns {
+				if tr.PreMessageCount >= tailStart {
+					tr.PreMessageCount = tr.PreMessageCount - tailStart + 2
+				} else if tr.PreMessageCount > 1 {
+					tr.PreMessageCount = 1
+				}
+			}
 			if len(t.Turns) > 0 {
 				t.Turns[len(t.Turns)-1].CompactedSummary = summary
 			}
@@ -2044,7 +2065,7 @@ func (e *Engine) RunTerminalCommand(threadID, command string) {
 		start := time.Now()
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "/bin/sh", "-c", command)
+		cmd := tools.ShellCommand(ctx, command)
 		cmd.Dir = ws
 		var buf bytes.Buffer
 		cmd.Stdout = &buf
@@ -2663,9 +2684,11 @@ func (e *Engine) runLoop(ctx context.Context, t *Thread, turn *Turn, intent stri
 		t.TotalOutputTok += res.Usage.CompletionTokens
 
 		t.Messages = append(t.Messages, gateway.Message{
-			Role:      "assistant",
-			Content:   res.Content,
-			ToolCalls: res.ToolCalls,
+			Role:              "assistant",
+			Content:           res.Content,
+			ToolCalls:         res.ToolCalls,
+			Thinking:          res.Reasoning,
+			ThinkingSignature: res.ThinkingSignature,
 		})
 		e.mu.Unlock()
 
@@ -2946,8 +2969,17 @@ func (e *Engine) runLoop(ctx context.Context, t *Thread, turn *Turn, intent stri
 		}
 
 		e.mu.Lock()
-		for _, r := range results {
+		for idx, tc := range res.ToolCalls {
+			r := results[idx]
 			if r.tc.ID == "" {
+				if tc.ID != "" {
+					t.Messages = append(t.Messages, gateway.Message{
+						Role:       "tool",
+						ToolCallID: tc.ID,
+						Name:       tc.Function.Name,
+						Content:    "Tool execution cancelled by user.",
+					})
+				}
 				continue
 			}
 			if r.failed {
@@ -2984,6 +3016,9 @@ func (e *Engine) runLoop(ctx context.Context, t *Thread, turn *Turn, intent stri
 		}
 		e.mu.Unlock()
 		e.notify()
+		if ctx.Err() != nil {
+			break
+		}
 	}
 
 	files, adds, dels := worktree.DiffSummary(t.Workspace)

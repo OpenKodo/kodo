@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -48,14 +47,10 @@ func (a *App) renderSettingsCenter(c *ui.Context, p Palette) {
 	}
 
 	ui.Row(c).Fill().MinWidth(0).MinHeight(0).Background(p.Background).Children(func() {
-		// 1. Left 228px Settings Navigation Sidebar (macOS 40px traffic-light safe bar + left-aligned Back button!)
+		// 1. Left 228px Settings Navigation Sidebar (TitleBar-safe top spacer + left-aligned Back button!)
 		ui.Column(c).Width(228).FillHeight().Background(p.Sidebar).
 			BorderWidth(0, 1, 0, 0).BorderColor(p.Border).Children(func() {
-				if runtime.GOOS == "darwin" {
-					ui.Box(c).FillWidth().Height(38).DragWindow()
-				} else {
-					ui.Box(c).FillWidth().Height(10).DragWindow()
-				}
+			ui.Box(c).FillWidth().Height(titleBarTopSpacer(c)).DragWindow()
 				ui.Box(c).FillWidth().Padding(0, 10, 6, 10).Children(func() {
 					backRow := ui.Row(c).FillWidth().Height(30).Padding(0, 10).Radius(7).
 						AlignItems(ui.Center).Gap(7).Cursor(ui.CursorPointer)
@@ -135,7 +130,8 @@ func (a *App) renderSettingsCenter(c *ui.Context, p Palette) {
 			rightCanvas = ui.Hex("#fafafb")
 		}
 		ui.Column(c).Grow(1).MinWidth(0).FillHeight().Background(rightCanvas).Children(func() {
-			ui.Row(c).FillWidth().Height(44).Padding(0, 28).Background(p.Background).
+			rightPad := titleBarRightInset(c, 28)
+			ui.Row(c).FillWidth().Height(44).Padding(0, rightPad, 0, 28).Background(p.Background).
 				BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).DragWindow().Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
@@ -203,7 +199,7 @@ func (a *App) renderSettingsGeneral(c *ui.Context, p Palette) {
 		settingsRow(c, p, a.tr("Send Message Shortcut", "发送消息快捷键"), a.tr("Press Shift + Enter for a newline when Enter sends.", "使用 Enter 发送时，按 Shift + Enter 换行。"), false, func() {
 			segmentedControl(c, p, []segmentOption{
 				{ID: "enter", Label: "Enter"},
-				{ID: "cmd_enter", Label: "⌘ + Enter"},
+				{ID: "cmd_enter", Label: kbdModEnter()},
 			}, cfg.SendShortcut, func(v string) {
 				cfg.SendShortcut = v
 				a.Engine.SaveConfig()
@@ -1535,10 +1531,10 @@ func (a *App) renderSettingsUsage(c *ui.Context, p Palette) {
 
 	settingsGroup(c, p, "KV Prefix Cache & ReadCache Efficiency", "Cumulative token efficiency across all local sessions.", func() {
 		settingsRow(c, p, "Total Input / KV Prefix Cached Tokens", fmt.Sprintf("%d%% overall KV cache hit rate", hitPct), false, func() {
-			ui.Textf(c, "%s / %s tok", formatIntCommas(totalIn), formatIntCommas(totalCached)).Font(monoFont).FontSize(12).FontWeight(600).TextColor(p.Success)
+			ui.Textf(c, "%s / %s tok", formatIntCommas(totalIn), formatIntCommas(totalCached)).Font(monoFont).FontFeatures("tnum").FontSize(12).FontWeight(600).TextColor(p.Success)
 		})
 		settingsRow(c, p, "ReadCache Deduplicated Tokens Saved", "Unchanged file reads short-circuited locally before hitting the LLM.", false, func() {
-			ui.Textf(c, "%s tok", formatIntCommas(totalDedup)).Font(monoFont).FontSize(12).FontWeight(600).TextColor(p.Ember)
+			ui.Textf(c, "%s tok", formatIntCommas(totalDedup)).Font(monoFont).FontFeatures("tnum").FontSize(12).FontWeight(600).TextColor(p.Ember)
 		})
 		settingsRow(c, p, "Export Active Session Transcript", "Save as a local file or copy full Markdown / JSON to clipboard.", true, func() {
 			buildSessionMarkdown := func() (string, string) {
@@ -1585,18 +1581,18 @@ func (a *App) renderSettingsUsage(c *ui.Context, p Palette) {
 	})
 
 	shortcuts := []struct{ keys, desc string }{
-		{"⌘ K", "Open 5-in-1 Command Palette (Actions, Models, Sessions, Files, Settings)"},
-		{"⌘ ,", "Open / Close 10-Section Settings Center"},
-		{"⌘ N", "Create New Session / Isolated Worktree / Remote SSH"},
-		{"Esc / ⌘ .", "Stop Active Streaming Generation"},
-		{"⌘ B", "Toggle Left Project Sidebar"},
-		{"⌘ ⌥ B", "Toggle Right Side-by-Side Workbench Dock"},
-		{"⌘ ⌥ F", "Maximize / Restore Workbench Dock"},
-		{"⌘ J", "Toggle Persistent PTY Terminal Dock"},
-		{"⌘ D", "Toggle Side-by-Side Changes Diff Dock"},
-		{"⌘ F", "Find in Active Conversation"},
-		{"⌘ S", "Stash / Restore Current Composer Draft"},
-		{"⌘ [ / ⌘ ]", "Navigate Back / Forward Across Session History"},
+		{kbdMod("K"), "Open 5-in-1 Command Palette (Actions, Models, Sessions, Files, Settings)"},
+		{kbdMod(","), "Open / Close 10-Section Settings Center"},
+		{kbdMod("N"), "Create New Session / Isolated Worktree / Remote SSH"},
+		{"Esc / " + kbdMod("."), "Stop Active Streaming Generation"},
+		{kbdMod("B"), "Toggle Left Project Sidebar"},
+		{kbdModAlt("B"), "Toggle Right Side-by-Side Workbench Dock"},
+		{kbdModAlt("F"), "Maximize / Restore Workbench Dock"},
+		{kbdMod("J"), "Toggle Persistent PTY Terminal Dock"},
+		{kbdMod("D"), "Toggle Side-by-Side Changes Diff Dock"},
+		{kbdMod("F"), "Find in Active Conversation"},
+		{kbdMod("S"), "Stash / Restore Current Composer Draft"},
+		{kbdMod("[") + " / " + kbdMod("]"), "Navigate Back / Forward Across Session History"},
 		{"1 / 2 / 3", "Quick-Resolve Active Approval or Clarifying Question Card"},
 	}
 	settingsGroup(c, p, "Keyboard Shortcuts", "", func() {

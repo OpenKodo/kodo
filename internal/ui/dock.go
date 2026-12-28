@@ -56,8 +56,13 @@ func (a *App) renderWorkbenchDock(c *ui.Context, p Palette, t *agent.Thread) {
 	ui.Column(c).Fill().MinWidth(0).MinHeight(0).Background(p.Background).
 		BorderWidth(0, 0, 0, 1).BorderColor(p.Border).Children(func() {
 
-			// Unified 44px Dock Header Bar: draggable + double-click zoomable compact icon tabs
-			ui.Row(c).FillWidth().Height(44).Padding(0, 10).Background(p.Canvas).
+		// Unified 44px Dock Header Bar: TitleBar-safe across macOS/Windows/Linux + compact icon tabs
+		leftPad := float32(10)
+		if a.DockMaximized {
+			leftPad = titleBarLeftInset(c, 10, 78)
+		}
+		rightPad := titleBarRightInset(c, 10)
+		ui.Row(c).FillWidth().Height(44).Padding(0, rightPad, 0, leftPad).Background(p.Canvas).
 				BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).DragWindow().Children(func() {
 
@@ -84,15 +89,15 @@ func (a *App) renderWorkbenchDock(c *ui.Context, p Palette, t *agent.Thread) {
 
 					ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(2).Children(func() {
 						maxIcon := IconMaximize
-						maxTip := "Maximize Dock (⌘⌥F)"
+				maxTip := "Maximize Dock (" + kbdModAlt("F") + ")"
 						if a.DockMaximized {
 							maxIcon = IconMinimize
-							maxTip = "Restore Side-by-Side Split (⌘⌥F)"
+					maxTip = "Restore Side-by-Side Split (" + kbdModAlt("F") + ")"
 						}
 						if iconBtn(c, p, maxIcon, 12.5, a.DockMaximized, maxTip).Clicked() {
 							a.DockMaximized = !a.DockMaximized
 						}
-						if iconBtn(c, p, IconX, 13, false, "Close Dock (⌘⌥B)").Clicked() {
+				if iconBtn(c, p, IconX, 13, false, "Close Dock ("+kbdModAlt("B")+")").Clicked() {
 							a.DockOpen = false
 							a.DockMaximized = false
 						}
@@ -129,7 +134,7 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 	if t != nil && t.Workspace != "" {
 		ws = t.Workspace
 	}
-	entries := worktree.BuildExplorerEntries(ws, a.ExplorerCollapsed, a.ExplorerShowHidden, a.ExplorerFilter)
+	entries := a.cachedExplorerEntries(ws, t)
 
 	ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
 		// Compact IDE Explorer Toolbar (pure crisp icons — zero bulky text buttons!)
@@ -198,7 +203,7 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 								}
 							})
 							if !splitPane && !ent.IsDir && ent.Lines > 0 {
-								ui.Textf(c, "%dL", ent.Lines).Font(monoFont).FontSize(9.5).TextColor(p.Faint).SingleLine()
+								ui.Textf(c, "%dL", ent.Lines).Font(monoFont).FontFeatures("tnum").FontSize(9.5).TextColor(p.Faint).SingleLine()
 							}
 						})
 						if row.Clicked() {
@@ -228,7 +233,7 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 		if a.ExplorerFullFile[a.SelectedExplorerFile] {
 			maxPreviewLines = 25000
 		}
-		content, totalLines, isBin, err := worktree.ReadPreviewFile(ws, a.SelectedExplorerFile, maxPreviewLines)
+		content, totalLines, isBin, err := a.cachedPreviewFile(ws, a.SelectedExplorerFile, maxPreviewLines, t)
 
 		renderReader := func() {
 			ui.Column(c).Fill().MinWidth(0).MinHeight(0).Children(func() {
@@ -238,7 +243,7 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 						ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(6).Children(func() {
 							ui.Text(c, a.SelectedExplorerFile).Font(monoFont).FontSize(11).FontWeight(600).TextColor(p.Foreground).MaxLines(1)
 							if totalLines > 0 {
-								ui.Textf(c, "%sL", formatIntCommas(totalLines)).Font(monoFont).FontSize(10).TextColor(p.Faint).SingleLine()
+							ui.Textf(c, "%sL", formatIntCommas(totalLines)).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint).SingleLine()
 							}
 						})
 						ui.Row(c).Shrink(0).Gap(2).Children(func() {
@@ -276,7 +281,7 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 							lnBox.Children(func() {
 								numBtn := ui.Box(c).Width(28).Shrink(0).Cursor(ui.CursorPointer).
 									Tooltip(fmt.Sprintf("Click to reference %s:%d in chat", filepath.Base(a.SelectedExplorerFile), lineNum)).Children(func() {
-									ui.Textf(c, "%4d", lineNum).Font(monoFont).FontSize(10).TextColor(p.Faint)
+									ui.Textf(c, "%4d", lineNum).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint)
 								})
 								if numBtn.Clicked() {
 									a.ComposerQuote = fmt.Sprintf("%s:%d  %s", a.SelectedExplorerFile, lineNum, strings.TrimSpace(lineTxt))
@@ -414,10 +419,10 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 							})
 							ui.Row(c).Shrink(0).Gap(4).Children(func() {
 								if fd.Insertions > 0 {
-									ui.Textf(c, "+%d", fd.Insertions).Font(monoFont).FontSize(10).TextColor(p.DiffAdded)
+								ui.Textf(c, "+%d", fd.Insertions).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.DiffAdded)
 								}
 								if fd.Deletions > 0 {
-									ui.Textf(c, "-%d", fd.Deletions).Font(monoFont).FontSize(10).TextColor(p.DiffRemoved)
+								ui.Textf(c, "-%d", fd.Deletions).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.DiffRemoved)
 								}
 							})
 						})
@@ -540,8 +545,8 @@ func (a *App) renderUnifiedDiffRow(c *ui.Context, p Palette, oldNo, newNo int, s
 		rStr = fmt.Sprintf("%2d", newNo)
 	}
 	ui.Row(c).FillWidth().Padding(2, 8).Background(bg).Gap(6).AlignItems(ui.Start).Children(func() {
-		ui.Text(c, lStr).Font(monoFont).FontSize(10).TextColor(p.Faint).Width(18).Shrink(0)
-		ui.Text(c, rStr).Font(monoFont).FontSize(10).TextColor(p.Faint).Width(18).Shrink(0)
+		ui.Text(c, lStr).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint).Width(18).Shrink(0)
+		ui.Text(c, rStr).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint).Width(18).Shrink(0)
 		ui.Text(c, sign).Font(monoFont).FontSize(10.5).TextColor(fg).Width(10).Shrink(0)
 		ui.Box(c).Grow(1).MinWidth(0).Children(func() {
 			ui.Text(c, text).Font(monoFont).FontSize(11).TextColor(fg).Wrap().Selectable()
@@ -572,7 +577,7 @@ func (a *App) renderDiffCell(c *ui.Context, p Palette, lineNo int, text string, 
 	}
 	ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(2, 6).Background(bg).
 		BorderWidth(0, bw, 0, 0).BorderColor(p.Border).Gap(6).Children(func() {
-			ui.Text(c, noStr).Font(monoFont).FontSize(10).TextColor(p.Faint).Width(22).Shrink(0)
+		ui.Text(c, noStr).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint).Width(22).Shrink(0)
 			ui.Box(c).Grow(1).MinWidth(0).Children(func() {
 				ui.Text(c, text).Font(monoFont).FontSize(10.5).TextColor(fg).Wrap().Selectable()
 			})
@@ -803,7 +808,7 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 					AlignItems(ui.Center).Justify(ui.Center).Gap(6).Cursor(ui.CursorPointer)
 				commitBtn.Children(func() {
 					ui.Text(c, commitLbl).FontSize(12.5).FontWeight(600).TextColor(btnFg).SingleLine()
-					ui.Text(c, "⌘↵").Font(monoFont).FontSize(10.5).TextColor(btnFg).Opacity(0.75).SingleLine()
+				ui.Text(c, kbdMod("↵")).Font(monoFont).FontSize(10.5).TextColor(btnFg).Opacity(0.75).SingleLine()
 				})
 				if canCommit && commitBtn.Clicked() {
 					if len(st.Staged) == 0 && len(st.Unstaged) > 0 {
@@ -962,12 +967,12 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 								}
 							}
 							if isOpen {
-								cDiffs := worktree.CommitDiff(ws, entry.Hash)
+								cDiffs := a.cachedCommitDiff(ws, entry.Hash)
 								ui.Column(c).FillWidth().Padding(6, 10).Radius(6).Background(p.Canvas).Gap(2).Children(func() {
 									for _, cdf := range cDiffs {
 										ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 											ui.Text(c, cdf.Path).Font(monoFont).FontSize(10.5).TextColor(p.ForegroundSoft)
-											ui.Textf(c, "+%d -%d", cdf.Insertions, cdf.Deletions).Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
+											ui.Textf(c, "+%d -%d", cdf.Insertions, cdf.Deletions).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.MutedForeground)
 										})
 									}
 								})
@@ -1711,7 +1716,7 @@ func (a *App) renderDockSwarmTab(c *ui.Context, p Palette, t *agent.Thread) {
 							ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 								ui.Text(c, loc).Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground).MaxLines(1)
 								if item.AddLines > 0 || item.DelLines > 0 {
-									ui.Textf(c, "+%d -%d", item.AddLines, item.DelLines).Font(monoFont).FontSize(10).TextColor(p.DiffAdded)
+									ui.Textf(c, "+%d -%d", item.AddLines, item.DelLines).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.DiffAdded)
 								}
 							})
 							ui.Row(c).Shrink(0).Gap(4).Children(func() {
@@ -1780,7 +1785,7 @@ func (a *App) renderDockSwarmTab(c *ui.Context, p Palette, t *agent.Thread) {
 										ui.Text(c, snap.ID).Font(monoFont).FontSize(11).FontWeight(600).TextColor(p.Foreground)
 										ui.Text(c, snap.Label).FontSize(11.5).TextColor(p.ForegroundSoft).MaxLines(1)
 									})
-									ui.Text(c, formatRelativeTime(snap.CreatedAt)).Font(monoFont).FontSize(10).TextColor(p.Faint)
+								ui.Text(c, formatRelativeTime(snap.CreatedAt)).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint)
 								})
 								if toolbarPill(c, p, IconRollback, "Restore", false, false).Clicked() {
 									if snap.TurnIndex >= 0 && snap.TurnIndex < len(t.Turns) {

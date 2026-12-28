@@ -42,15 +42,15 @@ type modelRowItem struct {
 
 func (a *App) buildSlashEntries(query string) []slashEntry {
 	builtins := []slashEntry{
-		{Cmd: "/context", Label: "/context", Desc: a.tr("Open Context Window Treemap & Surgical Pruner (⌘⌥C)", "打开上下文可视化分析与定点清理面板 (⌘⌥C)"), Kind: "command"},
+		{Cmd: "/context", Label: "/context", Desc: a.tr("Open Context Window Treemap & Surgical Pruner ("+kbdModAlt("C")+")", "打开上下文可视化分析与定点清理面板 ("+kbdModAlt("C")+")"), Kind: "command"},
 		{Cmd: "/compact", Label: "/compact", Desc: a.tr("Prefix-preserving context compaction", "保留前缀的上下文压缩"), Kind: "command"},
 		{Cmd: "/image", Label: "/image", Desc: a.tr("Open OpenKodo Image Generation Studio", "打开 OpenKodo 图片生成媒体工坊"), Kind: "command"},
 		{Cmd: "/video", Label: "/video", Desc: a.tr("Open OpenKodo Video Generation Studio", "打开 OpenKodo 视频生成媒体工坊"), Kind: "command"},
 		{Cmd: "/worktree", Label: "/worktree", Desc: a.tr("Spawn isolated parallel Git worktree session", "新建隔离的并行 Git Worktree 会话"), Kind: "command"},
-		{Cmd: "/diff", Label: "/diff", Desc: a.tr("Open Side-by-Side Changes Dock (⌘D)", "打开代码变更对比面板 (⌘D)"), Kind: "command"},
+		{Cmd: "/diff", Label: "/diff", Desc: a.tr("Open Side-by-Side Changes Dock ("+kbdMod("D")+")", "打开代码变更对比面板 ("+kbdMod("D")+")"), Kind: "command"},
 		{Cmd: "/commit", Label: "/commit", Desc: a.tr("Open Git Stage & Commit Dock", "打开 Git 暂存与提交面板"), Kind: "command"},
 		{Cmd: "/files", Label: "/files", Desc: a.tr("Open Workspace File Explorer Dock", "打开工作区文件浏览面板"), Kind: "command"},
-		{Cmd: "/terminal", Label: "/terminal", Desc: a.tr("Toggle persistent PTY Terminal Dock (⌘J)", "打开/关闭交互式终端面板 (⌘J)"), Kind: "command"},
+		{Cmd: "/terminal", Label: "/terminal", Desc: a.tr("Toggle persistent PTY Terminal Dock ("+kbdMod("J")+")", "打开/关闭交互式终端面板 ("+kbdMod("J")+")"), Kind: "command"},
 		{Cmd: "/browser", Label: "/browser", Desc: a.tr("Open Controllable Preview & Browser Dock", "打开浏览器与产物预览面板"), Kind: "command"},
 		{Cmd: "/swarm", Label: "/swarm", Desc: a.tr("Open Parallel Agents & Worktrees Dock", "打开并行子代理与 Worktree 面板"), Kind: "command"},
 		{Cmd: "/providers", Label: "/providers", Desc: a.tr("Configure OpenKodo & Custom LLM Providers", "配置模型供应商与自定义接口"), Kind: "command"},
@@ -58,7 +58,7 @@ func (a *App) buildSlashEntries(query string) []slashEntry {
 		{Cmd: "/auto", Label: "/auto", Desc: a.tr("Switch autonomy to Smart Auto", "切换为 Smart Auto 智能自动模式"), Kind: "command"},
 		{Cmd: "/ask", Label: "/ask", Desc: a.tr("Switch autonomy to Ask before shell commands", "切换为 Ask 每次命令前确认"), Kind: "command"},
 		{Cmd: "/clear", Label: "/clear", Desc: a.tr("Clear messages in current session", "清空当前会话消息"), Kind: "command"},
-		{Cmd: "/settings", Label: "/settings", Desc: a.tr("Open Settings Center (⌘,)", "打开设置中心 (⌘,)"), Kind: "command"},
+		{Cmd: "/settings", Label: "/settings", Desc: a.tr("Open Settings Center ("+kbdMod(",")+")", "打开设置中心 ("+kbdMod(",")+")"), Kind: "command"},
 	}
 
 	for _, pr := range a.Engine.Config.Prompts {
@@ -394,7 +394,7 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 							ui.Text(c, "Stashed draft: "+truncateSingle(stashed, 48)).FontSize(11.5).TextColor(p.MutedForeground)
 						})
 						ui.Row(c).Gap(4).Children(func() {
-							if toolbarPill(c, p, nil, "Restore (⌘S)", false, false).Clicked() {
+						if toolbarPill(c, p, nil, "Restore ("+kbdMod("S")+")", false, false).Clicked() {
 								a.ComposerText = t.StashedDraft
 								t.StashedDraft = ""
 							}
@@ -1057,26 +1057,26 @@ func (a *App) renderComposerToolbar(c *ui.Context, p Palette, t *agent.Thread, w
 				ui.Column(c).FillWidth().Padding(12).Gap(8).Children(func() {
 					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, a.tr("Context Window", "上下文窗口")).FontSize(12).FontWeight(600).TextColor(p.Foreground)
-						ui.Textf(c, "%.0f%% used", rep.UsedPct).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
+						ui.Textf(c, "%.0f%% used", rep.UsedPct).Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.MutedForeground)
 					})
 					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 						ui.Text(c, "Tokens").FontSize(11.5).TextColor(p.MutedForeground)
-						ui.Textf(c, "%s / %s", formatContextCount(ctxUsed), formatContextCount(ctxWin)).Font(monoFont).FontSize(11).TextColor(p.Foreground)
+						ui.Textf(c, "%s / %s", formatContextCount(ctxUsed), formatContextCount(ctxWin)).Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.Foreground)
 					})
 					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 						ui.Text(c, "KV Prefix Cache").FontSize(11.5).TextColor(p.MutedForeground)
-						ui.Textf(c, "%.0f%% hit", rep.CacheHitPct).Font(monoFont).FontSize(11).TextColor(p.Success)
+						ui.Textf(c, "%.0f%% hit", rep.CacheHitPct).Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.Success)
 					})
 					if rep.ImageCount > 0 {
 						ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 							ui.Text(c, a.tr("Images in Context", "上下文图片占用")).FontSize(11.5).TextColor(p.MutedForeground)
-							ui.Textf(c, "%d (%s)", rep.ImageCount, formatContextCount(rep.ImageTokens)).Font(monoFont).FontSize(11).TextColor(p.Ember)
+							ui.Textf(c, "%d (%s)", rep.ImageCount, formatContextCount(rep.ImageTokens)).Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.Ember)
 						})
 					}
 					if dedupTok > 0 {
 						ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 							ui.Text(c, "ReadCache Saved").FontSize(11.5).TextColor(p.MutedForeground)
-							ui.Textf(c, "%s tok", formatIntCommas(dedupTok)).Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft)
+							ui.Textf(c, "%s tok", formatIntCommas(dedupTok)).Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.ForegroundSoft)
 						})
 					}
 					ui.Textf(c, a.tr("Auto-compacts at %d%% preserving frozen system prefix.", "达到 %d%% 时自动压缩并保留系统前缀缓存。"), a.Engine.Config.AutoCompactThreshold).

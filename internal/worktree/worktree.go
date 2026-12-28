@@ -457,7 +457,9 @@ func removeFileAndEmptyParents(root, target string) {
 }
 
 type backupManifest struct {
-	Files []string `json:"files"`
+	Files     []string `json:"files"`
+	Existing  []string `json:"existing,omitempty"`
+	Truncated bool     `json:"truncated,omitempty"`
 }
 
 func createDirBackupSnapshot(dir, threadID, label string, turnIdx, msgCount int) (Checkpoint, error) {
@@ -472,6 +474,8 @@ func createDirBackupSnapshot(dir, threadID, label string, turnIdx, msgCount int)
 		return Checkpoint{}, err
 	}
 
+	const maxBackupFiles = 400
+	const maxExistingEntries = 10000
 	var manifest backupManifest
 	count := 0
 	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
@@ -485,24 +489,28 @@ func createDirBackupSnapshot(dir, threadID, label string, turnIdx, msgCount int)
 			}
 			return nil
 		}
-		if count >= 400 {
-			return filepath.SkipAll
-		}
 		info, err := d.Info()
-		if err != nil || !info.Mode().IsRegular() || info.Size() > 2*1024*1024 {
+		if err != nil || !info.Mode().IsRegular() {
 			return nil
 		}
 		rel, err := filepath.Rel(dir, p)
 		if err != nil {
 			return nil
 		}
-		dst := filepath.Join(filesRoot, rel)
-		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
-			return nil
+		if len(manifest.Existing) >= maxExistingEntries {
+			manifest.Truncated = true
+			return filepath.SkipAll
 		}
-		if copySmallFile(p, dst, info.Mode()) == nil {
-			manifest.Files = append(manifest.Files, rel)
-			count++
+		manifest.Existing = append(manifest.Existing, rel)
+		if count < maxBackupFiles && info.Size() <= 2*1024*1024 {
+			dst := filepath.Join(filesRoot, rel)
+			if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+				return nil
+			}
+			if copySmallFile(p, dst, info.Mode()) == nil {
+				manifest.Files = append(manifest.Files, rel)
+				count++
+			}
 		}
 		return nil
 	})
@@ -536,29 +544,35 @@ func rollbackDirBackupSnapshot(dir, snapRoot string) error {
 	for _, rel := range manifest.Files {
 		keep[rel] = true
 	}
+	for _, rel := range manifest.Existing {
+		keep[rel] = true
+	}
 
-	// Remove regular files created after snapshot (within same exclusions)
-	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		name := d.Name()
-		if d.IsDir() {
-			if name == ".git" || name == "node_modules" || name == "dist" || name == "target" || name == ".next" || name == ".kodo-worktrees" {
-				return filepath.SkipDir
+	// Remove regular files created after snapshot only when the manifest is complete.
+	// When truncated, skipping deletion prevents wiping pre-existing files outside the backup cap.
+	if !manifest.Truncated {
+		_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			name := d.Name()
+			if d.IsDir() {
+				if name == ".git" || name == "node_modules" || name == "dist" || name == "target" || name == ".next" || name == ".kodo-worktrees" {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			info, err := d.Info()
+			if err != nil || !info.Mode().IsRegular() || info.Size() > 2*1024*1024 {
+				return nil
+			}
+			rel, err := filepath.Rel(dir, p)
+			if err == nil && !keep[rel] {
+				removeFileAndEmptyParents(dir, p)
 			}
 			return nil
-		}
-		info, err := d.Info()
-		if err != nil || !info.Mode().IsRegular() || info.Size() > 2*1024*1024 {
-			return nil
-		}
-		rel, err := filepath.Rel(dir, p)
-		if err == nil && !keep[rel] {
-			removeFileAndEmptyParents(dir, p)
-		}
-		return nil
-	})
+		})
+	}
 
 	filesRoot := filepath.Join(snapRoot, "files")
 	for _, rel := range manifest.Files {

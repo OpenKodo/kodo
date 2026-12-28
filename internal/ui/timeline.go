@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -38,8 +37,12 @@ func (a *App) renderCenterChatPane(c *ui.Context, p Palette, t *agent.Thread) {
 
 func (a *App) renderTopSessionStrip(c *ui.Context, p Palette, t *agent.Thread) {
 	leftPad := float32(16)
-	if !a.ShowSidebar && runtime.GOOS == "darwin" {
-		leftPad = 78
+	if !a.ShowSidebar {
+		leftPad = titleBarLeftInset(c, 16, 78)
+	}
+	rightPad := float32(12)
+	if !a.DockOpen {
+		rightPad = titleBarRightInset(c, 12)
 	}
 	isEmptyDraft := t == nil || (len(t.Turns) == 0 && (t.Title == "" || t.Title == "New Session"))
 	bottomBorder := float32(1)
@@ -47,23 +50,23 @@ func (a *App) renderTopSessionStrip(c *ui.Context, p Palette, t *agent.Thread) {
 		bottomBorder = 0
 	}
 
-	ui.Row(c).FillWidth().Height(44).Padding(0, 12, 0, leftPad).
+	ui.Row(c).FillWidth().Height(44).Padding(0, rightPad, 0, leftPad).
 		BorderWidth(0, 0, bottomBorder, 0).BorderColor(p.Border).
 		Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(10).DragWindow().Children(func() {
 
-			// Left: macOS traffic-light-safe Sidebar + Back/Forward controls when collapsed, plus session breadcrumb (hidden on empty draft!)
+		// Left: TitleBar-safe Sidebar + Back/Forward controls when collapsed, plus session breadcrumb (hidden on empty draft!)
 			ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(6).Children(func() {
 				if !a.ShowSidebar {
-					if iconBtn(c, p, IconSidebar, 14, false, "Show sidebar (⌘B)").Clicked() {
+				if iconBtn(c, p, IconSidebar, 14, false, "Show sidebar ("+kbdMod("B")+")").Clicked() {
 						a.ShowSidebar = true
 					}
-					backBtn := iconBtn(c, p, IconChevronLeft, 14, false, "Previous session (⌘[)")
+				backBtn := iconBtn(c, p, IconChevronLeft, 14, false, "Previous session ("+kbdMod("[")+")")
 					if !a.CanNavBack() {
 						backBtn.Opacity(0.35)
 					} else if backBtn.Clicked() {
 						a.NavBack()
 					}
-					fwdBtn := iconBtn(c, p, IconChevronRight, 14, false, "Next session (⌘])")
+				fwdBtn := iconBtn(c, p, IconChevronRight, 14, false, "Next session ("+kbdMod("]")+")")
 					if !a.CanNavForward() {
 						fwdBtn.Opacity(0.35)
 					} else if fwdBtn.Clicked() {
@@ -143,7 +146,7 @@ func (a *App) renderTopSessionStrip(c *ui.Context, p Palette, t *agent.Thread) {
 			// Right: Pure Chat & Workspace Dock Strip (Quota moved cleanly to Sidebar Account Footer — zero domain mixing!)
 			ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(2).Children(func() {
 				if !isEmptyDraft {
-					if iconBtn(c, p, IconSearch, 13.5, a.ChatSearchOpen, "Find in conversation (⌘F)").Clicked() {
+				if iconBtn(c, p, IconSearch, 13.5, a.ChatSearchOpen, "Find in conversation ("+kbdMod("F")+")").Clicked() {
 						a.ChatSearchOpen = !a.ChatSearchOpen
 					}
 				}
@@ -200,7 +203,7 @@ func (a *App) renderChatSearchBar(c *ui.Context, p Palette, t *agent.Thread) {
 			if len(matches) > 0 {
 				countTxt = fmt.Sprintf("%d / %d", a.ChatSearchIdx+1, len(matches))
 			}
-			ui.Text(c, countTxt).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
+		ui.Text(c, countTxt).Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.MutedForeground)
 			if iconBtn(c, p, IconChevronUp, 12, false, "Previous match").Clicked() && len(matches) > 0 {
 				a.ChatSearchIdx = (a.ChatSearchIdx - 1 + len(matches)) % len(matches)
 			}
@@ -450,7 +453,7 @@ func (a *App) renderConversationStream(c *ui.Context, p Palette, t *agent.Thread
 										ui.Text(c, livePhase).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
 									})
 									if liveTPS > 0 {
-										ui.Textf(c, "%.0f tok/s", liveTPS).Font(monoFont).FontSize(11).FontWeight(600).TextColor(p.Ember)
+									ui.Textf(c, "%.0f tok/s", liveTPS).Font(monoFont).FontFeatures("tnum").FontSize(11).FontWeight(600).TextColor(p.Ember)
 									}
 								})
 						}
@@ -676,14 +679,14 @@ func (a *App) renderSingleTurn(c *ui.Context, p Palette, t *agent.Thread, turnId
 						})
 						ui.Row(c).FillWidth().Gap(18).Wrap().Children(func() {
 							ui.Textf(c, "Input / KV Cached: %s / %s tok (%d%%)", formatIntCommas(turn.PromptTokens), formatIntCommas(turn.CachedTokens), hitPct).
-								Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
+								Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.MutedForeground)
 							ui.Textf(c, "Output: %s tok", formatIntCommas(turn.OutputTokens)).
-								Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
+								Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.MutedForeground)
 							ui.Textf(c, "TTFT: %dms · %.0f tok/s", turn.TTFT.Milliseconds(), turn.LiveTPS).
-								Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft)
+								Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.ForegroundSoft)
 							if len(turn.Traces) > 0 {
 								ui.Textf(c, "Tools: %d steps", len(turn.Traces)).
-									Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
+									Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.MutedForeground)
 							}
 						})
 					})
@@ -1011,7 +1014,7 @@ func (a *App) renderGroupedToolTracesKeyed(c *ui.Context, p Palette, t *agent.Th
 									}
 									ui.Text(c, item.Target).Font(monoFont).FontSize(11).TextColor(targetCol).MaxLines(1)
 								})
-								ui.Text(c, item.Meta).Font(monoFont).FontSize(10).TextColor(p.Faint).SingleLine()
+								ui.Text(c, item.Meta).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint).SingleLine()
 							})
 							if isFileLink && row.Clicked() {
 								a.openTraceFileInDock(t, item.Target, preferDiff)
@@ -1067,8 +1070,8 @@ func (a *App) renderTurnChangedFilesCard(c *ui.Context, p Palette, files []workt
 				ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 					ui.Icon(c, IconGitDiff).Size(12, 12).TextColor(p.MutedForeground)
 					ui.Textf(c, "%d files changed", len(files)).FontSize(11.5).FontWeight(600).TextColor(p.ForegroundSoft)
-					ui.Textf(c, "+%d", totalAdd).Font(monoFont).FontSize(10.5).TextColor(p.DiffAdded)
-					ui.Textf(c, "-%d", totalDel).Font(monoFont).FontSize(10.5).TextColor(p.DiffRemoved)
+				ui.Textf(c, "+%d", totalAdd).Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.DiffAdded)
+				ui.Textf(c, "-%d", totalDel).Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.DiffRemoved)
 				})
 				if toolbarPill(c, p, nil, "View diff →", false, false).Clicked() {
 					a.OpenDock(DockChanges)
@@ -1088,10 +1091,10 @@ func (a *App) renderTurnChangedFilesCard(c *ui.Context, p Palette, files []workt
 				ui.Text(c, fPath).Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft).MaxLines(1)
 				ui.Row(c).Gap(4).Children(func() {
 					if f.Insertions > 0 {
-						ui.Textf(c, "+%d", f.Insertions).Font(monoFont).FontSize(10).TextColor(p.DiffAdded)
+						ui.Textf(c, "+%d", f.Insertions).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.DiffAdded)
 					}
 					if f.Deletions > 0 {
-						ui.Textf(c, "-%d", f.Deletions).Font(monoFont).FontSize(10).TextColor(p.DiffRemoved)
+						ui.Textf(c, "-%d", f.Deletions).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.DiffRemoved)
 					}
 				})
 			})
@@ -1141,7 +1144,7 @@ func (a *App) renderAssistantActionBar(c *ui.Context, p Palette, t *agent.Thread
 						a.Engine.SwitchTurnVersion(t.ID, turnIdx, -1)
 					}
 					ui.Textf(c, "%d/%d", turn.ActiveVersion+1, len(turn.Versions)).
-						Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground).SingleLine()
+						Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.MutedForeground).SingleLine()
 					if iconBtn(c, p, IconChevronRight, 11, false, "Next version").Clicked() {
 						a.Engine.SwitchTurnVersion(t.ID, turnIdx, 1)
 					}
@@ -1218,7 +1221,7 @@ func (a *App) renderAssistantActionBar(c *ui.Context, p Palette, t *agent.Thread
 		if ts.IsZero() {
 			ts = time.Now()
 		}
-		ui.Text(c, formatRelativeTime(ts)).Font(monoFont).FontSize(10.5).TextColor(p.Faint)
+		ui.Text(c, formatRelativeTime(ts)).Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.Faint)
 	})
 }
 
@@ -1481,7 +1484,7 @@ func (a *App) renderTraceInspectorModal(c *ui.Context, p Palette) {
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 				ui.Textf(c, "Model: %s (%s)", tr.Model, tr.TierLabel).Font(monoFont).FontSize(11.5).FontWeight(600).TextColor(p.Foreground)
 				ui.Textf(c, "TTFT %dms · %s in (%s cached) · %s out", tr.TTFT.Milliseconds(), formatIntCommas(tr.PromptTokens), formatIntCommas(tr.CachedTokens), formatIntCommas(tr.OutputTokens)).
-					Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
+				Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.MutedForeground)
 			})
 
 		ui.Scroll(c).FillWidth().Height(360).Children(func() {
