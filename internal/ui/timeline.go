@@ -626,10 +626,7 @@ func (a *App) renderSingleTurn(c *ui.Context, p Palette, t *agent.Thread, turnId
 		if len(turn.Traces) > 0 || turn.Latency > 0 {
 			var parts []string
 			if turn.Latency > 0 {
-				parts = append(parts, a.tr(
-					fmt.Sprintf("Worked for %.1fs", turn.Latency.Seconds()),
-					fmt.Sprintf("耗时 %.1fs", turn.Latency.Seconds()),
-				))
+				parts = append(parts, a.trf("Worked for %.1fs", "耗时 %.1fs", turn.Latency.Seconds()))
 			}
 			modelLbl := firstStr(turn.TierLabel, turn.Model)
 			if modelLbl != "" {

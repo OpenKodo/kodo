@@ -286,7 +286,7 @@ func (a *App) renderSidebar(c *ui.Context, p Palette, active *agent.Thread) {
 					archAnchor.Children(func() {
 						ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 							ui.Icon(c, IconArchive).Size(12.5, 12.5).TextColor(p.MutedForeground)
-							ui.Text(c, a.tr("Archived ("+itoa(len(archivedThreads))+")", "已归档 ("+itoa(len(archivedThreads))+")")).
+							ui.Text(c, a.trf("Archived (%d)", "已归档 (%d)", len(archivedThreads))).
 								FontSize(11.5).TextColor(p.MutedForeground)
 						})
 						ui.Icon(c, IconChevronUp).Size(11, 11).TextColor(p.Faint)

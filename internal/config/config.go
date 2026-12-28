@@ -127,7 +127,7 @@ type UISettings struct {
 	ToolExpand  string  `json:"tool_expand"`           // auto | expanded | folded
 	SidebarMode string  `json:"sidebar_mode"`          // projects | simple | triage
 	DockWidth   float32 `json:"dock_width"`            // default 460
-	Language    string  `json:"language"`              // en | zh
+	Language    string  `json:"language"`              // en | zh | id
 }
 
 type Config struct {
@@ -602,7 +602,12 @@ func (c *Config) Normalize() {
 	if c.UI.DockWidth < 300 || c.UI.DockWidth > 960 {
 		c.UI.DockWidth = 460
 	}
-	if c.UI.Language == "" {
+	switch strings.ToLower(strings.TrimSpace(c.UI.Language)) {
+	case "zh":
+		c.UI.Language = "zh"
+	case "id":
+		c.UI.Language = "id"
+	default:
 		c.UI.Language = "en"
 	}
 	if len(c.Prompts) == 0 {

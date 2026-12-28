@@ -661,7 +661,7 @@ func (a *App) SaveTextFileNative(title, defaultName, content string) {
 		dest, err := a.SaveDialogHook(defaultName)
 		if err == nil && strings.TrimSpace(dest) != "" {
 			if werr := os.WriteFile(dest, []byte(content), 0o644); werr == nil {
-				a.PendingToast = a.tr("Saved "+filepath.Base(dest), "已保存 "+filepath.Base(dest))
+				a.PendingToast = a.trf("Saved %s", "已保存 %s", filepath.Base(dest))
 			} else {
 				a.PendingToast = "Save failed: " + werr.Error()
 			}
@@ -671,7 +671,7 @@ func (a *App) SaveTextFileNative(title, defaultName, content string) {
 	if a.win == nil || a.win.IsDestroyed() {
 		dest := filepath.Join(os.TempDir(), defaultName)
 		if err := os.WriteFile(dest, []byte(content), 0o644); err == nil {
-			a.PendingToast = a.tr("Saved "+dest, "已保存 "+dest)
+			a.PendingToast = a.trf("Saved %s", "已保存 %s", dest)
 		}
 		return
 	}
@@ -693,7 +693,7 @@ func (a *App) SaveTextFileNative(title, defaultName, content string) {
 			if werr != nil {
 				a.PendingToast = "Save failed: " + werr.Error()
 			} else {
-				a.PendingToast = a.tr("Saved "+filepath.Base(dest), "已保存 "+filepath.Base(dest))
+				a.PendingToast = a.trf("Saved %s", "已保存 %s", filepath.Base(dest))
 			}
 		})
 	}()
