@@ -44,6 +44,7 @@ func main() {
 			MinHeight:            620,
 			StateKey:             "kodo-main-window",
 			TitleBarStyle:        mygo.TitleBarHidden,
+			TitleBarHeight:       44,
 			TrafficLightPosition: &mygo.Point{X: 14, Y: 13},
 			Content:              ui.View(appUI.Render),
 		})

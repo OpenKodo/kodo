@@ -2,8 +2,97 @@ package kodoui
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
+
+	"github.com/egoist/mygo/ui"
 )
+
+// formatShortcutForOS formats a primary-modifier shortcut using native OS conventions:
+// macOS uses "⌘" / "⌘⌥" while Windows and Linux use "Ctrl+" / "Ctrl+Alt+".
+func formatShortcutForOS(goos string, withAlt bool, key string) string {
+	if goos == "darwin" {
+		if withAlt {
+			return "⌘⌥" + key
+		}
+		return "⌘" + key
+	}
+	if withAlt {
+		return "Ctrl+Alt+" + key
+	}
+	return "Ctrl+" + key
+}
+
+func kbdMod(key string) string {
+	return formatShortcutForOS(runtime.GOOS, false, key)
+}
+
+func kbdModAlt(key string) string {
+	return formatShortcutForOS(runtime.GOOS, true, key)
+}
+
+func kbdModEnterForOS(goos string) string {
+	if goos == "darwin" {
+		return "⌘ + Enter"
+	}
+	return "Ctrl + Enter"
+}
+
+func kbdModEnter() string {
+	return kbdModEnterForOS(runtime.GOOS)
+}
+
+// titleBarLeftInsetFor computes safe left padding in a hidden-titlebar top strip
+// so macOS traffic lights (or platform-reported left controls) never collide with UI actions.
+func titleBarLeftInsetFor(tb ui.TitleBar, goos string, base, darwinMin float32) float32 {
+	if tb.Left > 0 {
+		if pad := tb.Left + 8; pad > base {
+			return pad
+		}
+		return base
+	}
+	if goos == "darwin" && darwinMin > base {
+		return darwinMin
+	}
+	return base
+}
+
+func titleBarLeftInset(c *ui.Context, base, darwinMin float32) float32 {
+	return titleBarLeftInsetFor(c.TitleBar(), runtime.GOOS, base, darwinMin)
+}
+
+// titleBarRightInsetFor computes safe right padding in a hidden-titlebar top strip
+// so Windows/Linux minimize/maximize/close window controls never overlap top-right actions.
+func titleBarRightInsetFor(tb ui.TitleBar, base float32) float32 {
+	if tb.Right > 0 {
+		if pad := tb.Right + 10; pad > base {
+			return pad
+		}
+	}
+	return base
+}
+
+func titleBarRightInset(c *ui.Context, base float32) float32 {
+	return titleBarRightInsetFor(c.TitleBar(), base)
+}
+
+// titleBarTopSpacerFor returns the vertical clearance above the Settings left navigation rail.
+func titleBarTopSpacerFor(tb ui.TitleBar, goos string) float32 {
+	if tb.Left > 0 {
+		if h := tb.Bottom + 8; h > 38 {
+			return h
+		}
+		return 38
+	}
+	if goos == "darwin" {
+		return 38
+	}
+	return 10
+}
+
+func titleBarTopSpacer(c *ui.Context) float32 {
+	return titleBarTopSpacerFor(c.TitleBar(), runtime.GOOS)
+}
 
 // isZH reports whether the user selected Simplified Chinese ("zh") in Settings -> General.
 func (a *App) isZH() bool {

@@ -42,7 +42,7 @@ func (a *App) buildPaletteItems(c *ui.Context) []paletteItem {
 	// 1. QUICK ACTIONS (Concise command palette titles so right-aligned shortcut keycaps form a clean column)
 	qCat := a.tr("QUICK ACTIONS", "快捷操作")
 	actions := []paletteItem{
-		{Category: qCat, Title: a.tr("New Session…", "新建会话…"), Shortcut: "⌘N", Icon: IconPlus, Action: func() {
+		{Category: qCat, Title: a.tr("New Session…", "新建会话…"), Shortcut: kbdMod("N"), Icon: IconPlus, Action: func() {
 			a.NewSessionSSH = false
 			a.NewSessionOpen = true
 		}},
@@ -58,16 +58,16 @@ func (a *App) buildPaletteItems(c *ui.Context) []paletteItem {
 			a.NavigateToThread(nt.ID)
 			c.Toast("Spawned worktree " + nt.Branch)
 		}},
-		{Category: qCat, Title: a.tr("Toggle Changes Diff", "切换代码变更对比面板"), Shortcut: "⌘D", Icon: IconGitDiff, Action: func() {
+		{Category: qCat, Title: a.tr("Toggle Changes Diff", "切换代码变更对比面板"), Shortcut: kbdMod("D"), Icon: IconGitDiff, Action: func() {
 			a.ToggleDock(DockChanges)
 		}},
 		{Category: qCat, Title: a.tr("Open Git Stage & Commit", "打开 Git 暂存与提交面板"), Icon: IconGitCommit, Action: func() {
 			a.OpenDock(DockCommit)
 		}},
-		{Category: qCat, Title: a.tr("Toggle Interactive Terminal", "切换交互式终端面板"), Shortcut: "⌘J", Icon: IconTerminal, Action: func() {
+		{Category: qCat, Title: a.tr("Toggle Interactive Terminal", "切换交互式终端面板"), Shortcut: kbdMod("J"), Icon: IconTerminal, Action: func() {
 			a.ToggleDock(DockTerminal)
 		}},
-		{Category: qCat, Title: a.tr("Inspect & Prune Context Window", "查看并定点清理上下文窗口"), Shortcut: "⌘⌥C", Icon: IconContext, Action: func() {
+		{Category: qCat, Title: a.tr("Inspect & Prune Context Window", "查看并定点清理上下文窗口"), Shortcut: kbdModAlt("C"), Icon: IconContext, Action: func() {
 			a.OpenDock(DockContext)
 		}},
 		{Category: qCat, Title: a.tr("Open AI Image & Video Media Studio", "打开图像与视频生成媒体工坊"), Icon: IconVideo, Action: func() {
@@ -198,7 +198,7 @@ func (a *App) buildPaletteItems(c *ui.Context) []paletteItem {
 		items = append(items, paletteItem{
 			Category: "SETTINGS",
 			Title:    "Settings → " + secLbl,
-			Shortcut: "⌘,",
+			Shortcut: kbdMod(","),
 			Icon:     sec.Icon,
 			Action: func() {
 				a.SettingsSection = secID
@@ -322,7 +322,7 @@ func (a *App) renderCommandPalette(c *ui.Context, p Palette) {
 				BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "↑↓ navigate · ↵ select · esc close").Font(monoFont).FontSize(10.5).TextColor(p.Faint)
-					ui.Textf(c, "%d results", len(items)).Font(monoFont).FontSize(10.5).TextColor(p.Faint)
+				ui.Textf(c, "%d results", len(items)).Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.Faint)
 				})
 		})
 	})
