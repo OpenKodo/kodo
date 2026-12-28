@@ -364,9 +364,9 @@ func (e *Engine) runMediaTurn(ctx context.Context, t *Thread, turn *Turn, spec c
 	if err == nil {
 		e.mu.Lock()
 		if kind == "video" {
-			t.LivePhase = fmt.Sprintf("Rendering video via %s…", spec.Name)
+			t.LivePhase = e.msg(fmt.Sprintf("Rendering video via %s…", spec.Name), fmt.Sprintf("%s ile video işleniyor…", spec.Name))
 		} else {
-			t.LivePhase = fmt.Sprintf("Generating image via %s…", spec.Name)
+			t.LivePhase = e.msg(fmt.Sprintf("Generating image via %s…", spec.Name), fmt.Sprintf("%s ile görsel üretiliyor…", spec.Name))
 		}
 		e.mu.Unlock()
 		e.notify()
@@ -380,7 +380,7 @@ func (e *Engine) runMediaTurn(ctx context.Context, t *Thread, turn *Turn, spec c
 				OutputPath: absOut,
 			}, func(st string) {
 				e.mu.Lock()
-				t.LivePhase = fmt.Sprintf("Video render (%s) · %s…", st, spec.Name)
+				t.LivePhase = e.msg(fmt.Sprintf("Video render (%s) · %s…", st, spec.Name), fmt.Sprintf("Video işleme (%s) · %s…", st, spec.Name))
 				e.mu.Unlock()
 				e.notify()
 			})

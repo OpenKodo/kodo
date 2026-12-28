@@ -263,6 +263,7 @@ type App struct {
 }
 
 func NewApp(engine *agent.Engine) *App {
+	currentUILanguage = engine.Config.UI.Language
 	dockW := engine.Config.UI.DockWidth
 	if dockW < 340 {
 		dockW = 460
@@ -514,7 +515,7 @@ func (a *App) PickFilesNative(defaultDir string) {
 		if err == nil && len(paths) > 0 {
 			n := a.attachLocalPaths(paths)
 			if n > 0 {
-				a.PendingToast = fmt.Sprintf("Attached %d file(s)", n)
+				a.PendingToast = a.tl(fmt.Sprintf("Attached %d file(s)", n), fmt.Sprintf("%d dosya eklendi", n))
 			}
 		}
 		return
@@ -528,14 +529,14 @@ func (a *App) PickFilesNative(defaultDir string) {
 	go func() {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 			Parent:      win,
-			Title:       "Attach Images or Local Files",
+			Title:       a.tl("Attach Images or Local Files", "Görsel veya Yerel Dosya Ekle"),
 			DefaultPath: defaultDir,
-			ButtonLabel: "Attach",
+			ButtonLabel: a.tl("Attach", "Ekle"),
 			Multiple:    true,
 			Filters: []mygo.FileFilter{
-				{Name: "All Files", Extensions: []string{"*"}},
-				{Name: "Images", MIMETypes: []string{"image/*"}, Extensions: []string{"png", "jpg", "jpeg", "webp", "gif", "svg"}},
-				{Name: "Code & Documents", Extensions: []string{"pdf", "md", "txt", "json", "yaml", "yml", "csv", "go", "ts", "tsx", "js", "py", "rs", "html", "css", "sql", "sh"}},
+				{Name: a.tl("All Files", "Tüm Dosyalar"), Extensions: []string{"*"}},
+				{Name: a.tl("Images", "Görseller"), MIMETypes: []string{"image/*"}, Extensions: []string{"png", "jpg", "jpeg", "webp", "gif", "svg"}},
+				{Name: a.tl("Code & Documents", "Kod ve Belgeler"), Extensions: []string{"pdf", "md", "txt", "json", "yaml", "yml", "csv", "go", "ts", "tsx", "js", "py", "rs", "html", "css", "sql", "sh"}},
 			},
 		})
 		if err != nil || len(paths) == 0 {
@@ -544,7 +545,7 @@ func (a *App) PickFilesNative(defaultDir string) {
 		a.DispatchUI(func() {
 			n := a.attachLocalPaths(paths)
 			if n > 0 {
-				a.PendingToast = fmt.Sprintf("Attached %d file(s)", n)
+				a.PendingToast = a.tl(fmt.Sprintf("Attached %d file(s)", n), fmt.Sprintf("%d dosya eklendi", n))
 			}
 		})
 	}()
@@ -574,9 +575,9 @@ func (a *App) PickDirectoryNative(title, defaultDir string, onPicked func(dir st
 	go func() {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 			Parent:            win,
-			Title:             firstStr(title, "Choose Workspace Folder"),
+			Title:             firstStr(title, a.tl("Choose Workspace Folder", "Çalışma Alanı Klasörü Seç")),
 			DefaultPath:       defaultDir,
-			ButtonLabel:       "Open",
+			ButtonLabel:       a.tl("Open", "Aç"),
 			Directory:         true,
 			CreateDirectories: true,
 		})
@@ -596,9 +597,9 @@ func (a *App) SaveTextFileNative(title, defaultName, content string) {
 		dest, err := a.SaveDialogHook(defaultName)
 		if err == nil && strings.TrimSpace(dest) != "" {
 			if werr := os.WriteFile(dest, []byte(content), 0o644); werr == nil {
-				a.PendingToast = a.tr("Saved "+filepath.Base(dest), "已保存 "+filepath.Base(dest))
+				a.PendingToast = a.tl("Saved "+filepath.Base(dest), "Kaydedildi: "+filepath.Base(dest))
 			} else {
-				a.PendingToast = "Save failed: " + werr.Error()
+				a.PendingToast = a.tl("Save failed: ", "Kaydetme başarısız: ") + werr.Error()
 			}
 		}
 		return
@@ -606,7 +607,7 @@ func (a *App) SaveTextFileNative(title, defaultName, content string) {
 	if a.win == nil || a.win.IsDestroyed() {
 		dest := filepath.Join(os.TempDir(), defaultName)
 		if err := os.WriteFile(dest, []byte(content), 0o644); err == nil {
-			a.PendingToast = a.tr("Saved "+dest, "已保存 "+dest)
+			a.PendingToast = a.tl("Saved "+dest, "Kaydedildi: "+dest)
 		}
 		return
 	}
@@ -626,9 +627,9 @@ func (a *App) SaveTextFileNative(title, defaultName, content string) {
 		werr := os.WriteFile(dest, []byte(content), 0o644)
 		a.DispatchUI(func() {
 			if werr != nil {
-				a.PendingToast = "Save failed: " + werr.Error()
+				a.PendingToast = a.tl("Save failed: ", "Kaydetme başarısız: ") + werr.Error()
 			} else {
-				a.PendingToast = a.tr("Saved "+filepath.Base(dest), "已保存 "+filepath.Base(dest))
+				a.PendingToast = a.tl("Saved "+filepath.Base(dest), "Kaydedildi: "+filepath.Base(dest))
 			}
 		})
 	}()
@@ -741,6 +742,7 @@ func titleBarControlsRightInset() float32 {
 }
 
 func (a *App) Render(c *ui.Context) {
+	currentUILanguage = a.uiLanguage()
 	a.syncLegacyFlags()
 	p := a.palette()
 	monoFont = ResolveCodeFontFamily(a.Engine.Config.UI.CodeFont)
@@ -832,11 +834,11 @@ func (a *App) handleGlobalShortcuts(c *ui.Context) {
 		if strings.TrimSpace(a.ComposerText) != "" {
 			t.StashedDraft = a.ComposerText
 			a.ComposerText = ""
-			c.Toast("Draft stashed (⌘S to restore)")
+			c.Toast(a.tl("Draft stashed (⌘S to restore)", "Taslak kaydedildi (geri getirmek için ⌘S)"))
 		} else if t.StashedDraft != "" {
 			a.ComposerText = t.StashedDraft
 			t.StashedDraft = ""
-			c.Toast("Restored stashed draft")
+			c.Toast(a.tl("Restored stashed draft", "Kaydedilen taslak geri getirildi"))
 		}
 	}
 	// Quick 1 / 2 / 3 shortcut resolution when Approval or Ask-User card is waiting and composer is empty

@@ -119,16 +119,16 @@ func (a *App) renderSidebar(c *ui.Context, p Palette, active *agent.Thread) {
 				ui.Row(c).FillWidth().Padding(6, 10).Background(p.Muted).
 					BorderWidth(1, 0, 1, 0).BorderColor(p.Border).
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Textf(c, "%d selected", len(a.SelectedThreads)).FontSize(11).FontWeight(600).TextColor(p.Foreground)
+						ui.Textf(c, a.tl("%d selected", "%d seçildi"), len(a.SelectedThreads)).FontSize(11).FontWeight(600).TextColor(p.Foreground)
 						ui.Row(c).Gap(4).Children(func() {
-							if toolbarPill(c, p, IconArchive, "Archive", false, false).Clicked() {
+							if toolbarPill(c, p, IconArchive, a.tl("Archive", "Arşivle"), false, false).Clicked() {
 								for id := range a.SelectedThreads {
 									a.Engine.SetArchiveThread(id, true)
 								}
 								a.SelectedThreads = map[string]bool{}
 								a.SidebarSelectMode = false
 							}
-							if toolbarPill(c, p, IconTrash, "Delete", false, false).Clicked() {
+							if toolbarPill(c, p, IconTrash, a.tl("Delete", "Sil"), false, false).Clicked() {
 								for id := range a.SelectedThreads {
 									a.Engine.DeleteThread(id)
 								}
@@ -155,7 +155,7 @@ func (a *App) renderSidebar(c *ui.Context, p Palette, active *agent.Thread) {
 			workspaces := collectDistinctWorkspaces(allThreads)
 			if a.ShowSidebarSearch && len(workspaces) > 1 {
 				ui.Row(c).FillWidth().Padding(0, 10, 6, 10).Gap(4).Wrap().Children(func() {
-					if a.workspaceFilterChip(c, p, "All", a.SidebarWorkspaceFilter == "").Clicked() {
+					if a.workspaceFilterChip(c, p, a.tl("All", "Tümü"), a.SidebarWorkspaceFilter == "").Clicked() {
 						a.SidebarWorkspaceFilter = ""
 					}
 					for _, ws := range workspaces {
@@ -290,7 +290,7 @@ func (a *App) renderSidebar(c *ui.Context, p Palette, active *agent.Thread) {
 					archAnchor.Children(func() {
 						ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 							ui.Icon(c, IconArchive).Size(12.5, 12.5).TextColor(p.MutedForeground)
-							ui.Text(c, a.tr("Archived ("+itoa(len(archivedThreads))+")", "已归档 ("+itoa(len(archivedThreads))+")")).
+							ui.Text(c, a.tl("Archived ("+itoa(len(archivedThreads))+")", "Arşiv ("+itoa(len(archivedThreads))+")")).
 								FontSize(11.5).TextColor(p.MutedForeground)
 						})
 						ui.Icon(c, IconChevronUp).Size(11, 11).TextColor(p.Faint)
@@ -301,7 +301,7 @@ func (a *App) renderSidebar(c *ui.Context, p Palette, active *agent.Thread) {
 
 					anchoredPopover(c, p, archAnchor, &a.ArchivedPopoverOpen, 260, true, false, func() {
 						ui.Column(c).FillWidth().Padding(8).Gap(4).Children(func() {
-							ui.Text(c, "Archived Sessions").FontSize(11).FontWeight(600).TextColor(p.MutedForeground).Padding(2, 6)
+							ui.Text(c, a.tl("Archived Sessions", "Arşivlenmiş Oturumlar")).FontSize(11).FontWeight(600).TextColor(p.MutedForeground).Padding(2, 6)
 							for _, ath := range archivedThreads {
 								row := ui.Row(c).FillWidth().Padding(6, 8).Radius(6).
 									Justify(ui.SpaceBetween).AlignItems(ui.Center).Cursor(ui.CursorPointer)
@@ -309,8 +309,8 @@ func (a *App) renderSidebar(c *ui.Context, p Palette, active *agent.Thread) {
 									row.Background(p.Muted)
 								}
 								row.Children(func() {
-									ui.Text(c, ath.Title).FontSize(12).TextColor(p.ForegroundSoft).MaxLines(1)
-									ui.Text(c, "Restore").FontSize(11).TextColor(p.Ember).SingleLine()
+									ui.Text(c, a.displayThreadTitle(ath.Title)).FontSize(12).TextColor(p.ForegroundSoft).MaxLines(1)
+									ui.Text(c, a.tl("Restore", "Geri Yükle")).FontSize(11).TextColor(p.Ember).SingleLine()
 								})
 								if row.Clicked() {
 									a.Engine.SetArchiveThread(ath.ID, false)
@@ -351,7 +351,7 @@ func (a *App) renderSidebarSection(c *ui.Context, p Palette, title string, count
 	ui.Column(c).FillWidth().Gap(2).Children(func() {
 		ui.Row(c).FillWidth().Padding(2, 8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Row(c).AlignItems(ui.Center).Gap(5).Children(func() {
-				if title == "Needs input" || title == "Working" {
+				if title == "Needs input" || title == "Working" || title == a.tr("Needs input", "待确认") || title == a.tr("Working", "执行中") {
 					ui.Box(c).Size(5, 5).Radius(2.5).Background(dotColor)
 				}
 				ui.Text(c, title).FontSize(11).FontWeight(500).TextColor(p.MutedForeground).SingleLine()
@@ -409,7 +409,7 @@ func (a *App) renderProjectGroupedSessions(c *ui.Context, p Palette, threads []*
 				ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(4).Children(func() {
 					if hovered {
 						plusBtn := ui.Box(c).Size(20, 20).Radius(5).AlignItems(ui.Center).Justify(ui.Center).
-							Tooltip("New session in " + folderName)
+							Tooltip(a.tl("New session in ", "Yeni oturum: ") + folderName)
 						if plusBtn.Hovered() {
 							plusBtn.Background(p.SidebarAccent)
 						}
@@ -498,7 +498,7 @@ func (a *App) renderSessionRow(c *ui.Context, p Palette, th *agent.Thread, isAct
 					a.Engine.RenameThread(th.ID, a.RenameDraft)
 					a.InlineRenameThreadID = ""
 				}
-				if iconBtn(c, p, IconCheck, 12, false, "Save").Clicked() {
+				if iconBtn(c, p, IconCheck, 12, false, a.tl("Save", "Kaydet")).Clicked() {
 					a.Engine.RenameThread(th.ID, a.RenameDraft)
 					a.InlineRenameThreadID = ""
 				}
@@ -527,56 +527,56 @@ func (a *App) renderSessionRow(c *ui.Context, p Palette, th *agent.Thread, isAct
 	}
 
 	buildSessionMenu := func(m *ui.Menu) {
-		pinLbl := "Pin Session"
+		pinLbl := a.tl("Pin Session", "Oturumu Sabitle")
 		if th.Pinned {
-			pinLbl = "Unpin Session"
+			pinLbl = a.tl("Unpin Session", "Oturum Sabitlemeyi Kaldır")
 		}
 		if m.Item(pinLbl).Chosen() {
 			a.Engine.TogglePinThread(th.ID)
 		}
-		favLbl := "Add to Favorites"
+		favLbl := a.tl("Add to Favorites", "Favorilere Ekle")
 		if th.Favorite {
-			favLbl = "Remove from Favorites"
+			favLbl = a.tl("Remove from Favorites", "Favorilerden Çıkar")
 		}
 		if m.Item(favLbl).Chosen() {
 			a.Engine.ToggleFavoriteThread(th.ID)
 		}
 		m.Separator()
-		if m.Item("Rename…").Chosen() {
+		if m.Item(a.tl("Rename…", "Yeniden Adlandır…")).Chosen() {
 			a.InlineRenameThreadID = th.ID
 			a.RenameDraft = th.Title
 		}
 		if len(th.Turns) > 0 {
-			if m.Item("AI Regenerate Title").Chosen() {
+			if m.Item(a.tl("AI Regenerate Title", "AI Başlığı Yeniden Oluştur")).Chosen() {
 				a.Engine.RegenerateThreadTitle(th.ID)
-				c.Toast("Generating concise title…")
+				c.Toast(a.tl("Generating concise title…", "Kısa başlık oluşturuluyor…"))
 			}
 		}
-		if m.Item("Duplicate / Fork Session").Chosen() {
+		if m.Item(a.tl("Duplicate / Fork Session", "Oturumu Çoğalt / Dallandır")).Chosen() {
 			if fk := a.Engine.DuplicateThread(th.ID); fk != nil {
 				a.NavigateToThread(fk.ID)
-				c.Toast("Forked session")
+				c.Toast(a.tl("Forked session", "Oturum dallandırıldı"))
 			}
 		}
-		if m.Item("New Worktree Session Here").Chosen() {
-			nt := a.Engine.NewThreadInWorkspace("Worktree · "+th.Title, projectGroupKey(th, a.Engine.Config.Workspace), true)
+		if m.Item(a.tl("New Worktree Session Here", "Burada Yeni Çalışma Ağacı Oturumu Aç")).Chosen() {
+			nt := a.Engine.NewThreadInWorkspace(a.tl("Worktree · ", "Çalışma Ağacı · ")+th.Title, projectGroupKey(th, a.Engine.Config.Workspace), true)
 			a.NavigateToThread(nt.ID)
 		}
-		if m.Item("Copy Workspace Path").Chosen() {
+		if m.Item(a.tl("Copy Workspace Path", "Çalışma Alanı Yolunu Kopyala")).Chosen() {
 			c.WriteClipboard(th.Workspace)
-			c.Toast("Copied workspace path")
+			c.Toast(a.tl("Copied workspace path", "Çalışma alanı yolu kopyalandı"))
 		}
 		m.Separator()
-		if m.Item("Archive Session").Chosen() {
+		if m.Item(a.tl("Archive Session", "Oturumu Arşivle")).Chosen() {
 			a.Engine.SetArchiveThread(th.ID, true)
-			c.Toast("Session archived")
+			c.Toast(a.tl("Session archived", "Oturum arşivlendi"))
 		}
-		if m.Item("Clear Messages").Chosen() {
+		if m.Item(a.tl("Clear Messages", "Mesajları Temizle")).Chosen() {
 			a.Engine.ClearThread(th.ID)
 		}
-		if m.Item("Delete Session").Danger().Chosen() {
+		if m.Item(a.tl("Delete Session", "Oturumu Sil")).Danger().Chosen() {
 			if !a.Engine.DeleteThread(th.ID) {
-				c.Toast("Cannot delete the last remaining session")
+				c.Toast(a.tl("Cannot delete the last remaining session", "Son kalan oturum silinemez"))
 			}
 		}
 	}
@@ -599,7 +599,7 @@ func (a *App) renderSessionRow(c *ui.Context, p Palette, th *agent.Thread, isAct
 				} else {
 					a.renderStatusIndicator(c, p, th.Status)
 				}
-				ui.Text(c, th.Title).FontSize(12.5).FontWeight(titleWeight).TextColor(titleCol).MaxLines(1)
+				ui.Text(c, a.displayThreadTitle(th.Title)).FontSize(12.5).FontWeight(titleWeight).TextColor(titleCol).MaxLines(1)
 			})
 
 			ui.Row(c).Height(20).Shrink(0).AlignItems(ui.Center).Gap(3).Children(func() {
@@ -608,7 +608,7 @@ func (a *App) renderSessionRow(c *ui.Context, p Palette, th *agent.Thread, isAct
 				}
 				if rowHovered || menuOpen {
 					more := ui.Box(c).Size(20, 20).Radius(5).AlignItems(ui.Center).Justify(ui.Center).
-						Cursor(ui.CursorPointer).Tooltip("Session options").Label("Session options")
+						Cursor(ui.CursorPointer).Tooltip(a.tl("Session options", "Oturum seçenekleri")).Label(a.tl("Session options", "Oturum seçenekleri"))
 					if more.Hovered() || menuOpen {
 						more.Background(p.SidebarAccent)
 					}
@@ -647,7 +647,7 @@ func (a *App) renderSessionRow(c *ui.Context, p Palette, th *agent.Thread, isAct
 									openFlag = false
 								}
 								if popoverMenuRow(c, p, IconGitBranch, a.tr("New Worktree Here", "在此新建 Worktree"), false).Clicked() {
-									nt := a.Engine.NewThreadInWorkspace("Worktree · "+th.Title, projectGroupKey(th, a.Engine.Config.Workspace), true)
+									nt := a.Engine.NewThreadInWorkspace(a.tl("Worktree · ", "Çalışma Ağacı · ")+th.Title, projectGroupKey(th, a.Engine.Config.Workspace), true)
 									a.NavigateToThread(nt.ID)
 									openFlag = false
 								}
@@ -748,7 +748,7 @@ func formatPlanDisplayName(raw string) string {
 	return s
 }
 
-func formatWindowCountdown(oldest *time.Time, window time.Duration) string {
+func (a *App) formatWindowCountdown(oldest *time.Time, window time.Duration) string {
 	if oldest == nil || oldest.IsZero() {
 		return ""
 	}
@@ -757,12 +757,12 @@ func formatWindowCountdown(oldest *time.Time, window time.Duration) string {
 		return ""
 	}
 	if rem >= 24*time.Hour {
-		return fmt.Sprintf(" · %dd", int(math.Ceil(rem.Hours()/24.0)))
+		return fmt.Sprintf(a.tl(" · %dd", " · %dg"), int(math.Ceil(rem.Hours()/24.0)))
 	}
 	if rem >= time.Hour {
-		return fmt.Sprintf(" · %dh", int(math.Ceil(rem.Hours())))
+		return fmt.Sprintf(a.tl(" · %dh", " · %dsa"), int(math.Ceil(rem.Hours())))
 	}
-	return fmt.Sprintf(" · %dm", max(1, int(math.Ceil(rem.Minutes()))))
+	return fmt.Sprintf(a.tl(" · %dm", " · %ddk"), max(1, int(math.Ceil(rem.Minutes()))))
 }
 
 func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
@@ -806,15 +806,15 @@ func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
 				}
 				ui.Box(c).Size(5, 5).Radius(2.5).Background(dotCol)
 				if auth.SignedIn {
-					lbl := firstStr(planDisplay, "Connected")
+					lbl := firstStr(planDisplay, a.tl("Connected", "Bağlı"))
 					if auth.DaysRemaining > 0 {
-						lbl += " · " + itoa(auth.DaysRemaining) + "d"
+						lbl += " · " + itoa(auth.DaysRemaining) + a.tl("d", "g")
 					}
 					ui.Text(c, lbl).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).SingleLine()
 				} else if quota.Connected && quota.Limit5h > 0 {
 					ui.Textf(c, "%s · %d%%", firstStr(planDisplay, "OpenKodo"), pct5h).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).SingleLine()
 				} else if quota.Connected {
-					ui.Text(c, firstStr(planDisplay, "Connected")).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).SingleLine()
+					ui.Text(c, firstStr(planDisplay, a.tl("Connected", "Bağlı"))).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).SingleLine()
 				} else {
 					ui.Text(c, a.tr("Sign in", "登录")).FontSize(11).TextColor(p.Ember).SingleLine()
 				}
@@ -838,7 +838,7 @@ func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
 								ui.Text(c, hdrTitle).FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
 								ui.Row(c).AlignItems(ui.Center).Gap(5).Children(func() {
 									if auth.SignedIn && auth.DaysRemaining > 0 {
-										ui.Textf(c, "%dd left", auth.DaysRemaining).Font(monoFont).FontSize(10.5).TextColor(p.Success)
+										ui.Textf(c, a.tl("%dd left", "%d gün kaldı"), auth.DaysRemaining).Font(monoFont).FontSize(10.5).TextColor(p.Success)
 									}
 									if iconBtn(c, p, IconRefresh, 11.5, false, a.tr("Refresh live usage", "刷新实时用量")).Clicked() {
 										a.Engine.RefreshQuotaOnly()
@@ -883,7 +883,7 @@ func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
 									})
 								}
 								if quota.Limit5h > 0 {
-									reset5h := formatWindowCountdown(quota.Oldest5h, 5*time.Hour)
+									reset5h := a.formatWindowCountdown(quota.Oldest5h, 5*time.Hour)
 									ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 										ui.Text(c, a.tr("5-Hour Window", "5 小时窗口")).FontSize(11).TextColor(p.MutedForeground)
 										ui.Textf(c, "$%.2f / $%.2f (%d%%%s)", quota.Used5h, quota.Limit5h, pct5h, reset5h).
@@ -891,7 +891,7 @@ func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
 									})
 								}
 								if quota.Limit7d > 0 {
-									reset7d := formatWindowCountdown(quota.Oldest7d, 7*24*time.Hour)
+									reset7d := a.formatWindowCountdown(quota.Oldest7d, 7*24*time.Hour)
 									ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 										ui.Text(c, a.tr("7-Day Window", "7 天窗口")).FontSize(11).TextColor(p.MutedForeground)
 										ui.Textf(c, "$%.2f / $%.2f (%d%%%s)", quota.Used7d, quota.Limit7d, pct7d, reset7d).
@@ -926,7 +926,7 @@ func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
 							})
 						} else if quota.LastError != "" && quota.LastError != "No API key" {
 							ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-								ui.Text(c, "Usage sync: "+quota.LastError).Font(monoFont).FontSize(10.5).TextColor(p.Destructive)
+								ui.Text(c, a.tl("Usage sync: ", "Kullanım senkronizasyonu: ")+quota.LastError).Font(monoFont).FontSize(10.5).TextColor(p.Destructive)
 								if toolbarPill(c, p, IconRefresh, a.tr("Retry", "重试"), false, false).Clicked() {
 									a.Engine.RefreshQuotaOnly()
 								}
@@ -960,12 +960,12 @@ func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
 				if p.Dark {
 					themeIcon = IconSun
 				}
-				if iconBtn(c, p, themeIcon, 13.5, false, "Toggle Light / Dark theme").Clicked() {
+				if iconBtn(c, p, themeIcon, 13.5, false, a.tl("Toggle Light / Dark theme", "Açık / Koyu temayı değiştir")).Clicked() {
 					a.Dark = !a.Dark
 					a.Engine.Config.DarkTheme = a.Dark
 					_ = a.Engine.Config.Save()
 				}
-				if iconBtn(c, p, IconSettings, 14, a.SettingsOpen, "Settings (⌘,)").Clicked() {
+				if iconBtn(c, p, IconSettings, 14, a.SettingsOpen, a.tl("Settings (⌘,)", "Ayarlar (⌘,)")).Clicked() {
 					a.SettingsOpen = true
 				}
 			})

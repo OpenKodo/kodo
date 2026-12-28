@@ -42,6 +42,15 @@ func (a *App) tr(en, zh string) string {
 	}
 }
 
+// tl returns the Turkish text when Turkish UI is active, otherwise English.
+// It is used for strings added after the original en/zh catalog.
+func (a *App) tl(en, tr string) string {
+	if a.isTR() && tr != "" {
+		return tr
+	}
+	return en
+}
+
 // upper returns an uppercase label using Turkish casing rules when Turkish is
 // active (so "Güvenlik" becomes "GÜVENLİK", not "GÜVENLIK").
 func (a *App) upper(s string) string {

@@ -63,12 +63,13 @@ func (a *App) buildSlashEntries(query string) []slashEntry {
 
 	for _, pr := range a.Engine.Config.Prompts {
 		cmd := "/prompts:" + pr.Name
+		prDesc, prContent := a.promptTemplateDisplay(pr)
 		builtins = append(builtins, slashEntry{
 			Cmd:   cmd,
 			Label: cmd,
-			Desc:  firstStr(pr.Description, pr.Content),
+			Desc:  firstStr(prDesc, prContent),
 			Kind:  "prompt",
-			Fill:  pr.Content,
+			Fill:  prContent,
 		})
 	}
 	for _, sk := range a.Engine.Skills {
@@ -76,9 +77,9 @@ func (a *App) buildSlashEntries(query string) []slashEntry {
 		builtins = append(builtins, slashEntry{
 			Cmd:   cmd,
 			Label: cmd,
-			Desc:  firstStr(sk.Description, "Load "+sk.Name+" SKILL.md guide"),
+			Desc:  firstStr(sk.Description, a.tl("Load "+sk.Name+" SKILL.md guide", sk.Name+" SKILL.md kılavuzunu yükle")),
 			Kind:  "skill",
-			Fill:  fmt.Sprintf("Use the `%s` skill (via read_skill) to: ", sk.Name),
+			Fill:  a.tl(fmt.Sprintf("Use the `%s` skill (via read_skill) to: ", sk.Name), fmt.Sprintf("`%s` becerisini (read_skill ile) kullanmak için: ", sk.Name)),
 		})
 	}
 
@@ -135,7 +136,7 @@ func (a *App) buildRefEntries(ws, query string) []refEntry {
 		}
 		meta := a.tr("file", "文件")
 		if f.Lines > 0 {
-			meta = fmt.Sprintf("%d lines", f.Lines)
+			meta = a.tl(fmt.Sprintf("%d lines", f.Lines), fmt.Sprintf("%d satır", f.Lines))
 		}
 		out = append(out, refEntry{
 			Kind:  "file",
@@ -156,7 +157,7 @@ func (a *App) buildRefEntries(ws, query string) []refEntry {
 				out = append(out, refEntry{
 					Kind:  "session",
 					Title: th.Title,
-					Meta:  "session · " + th.Branch,
+					Meta:  a.tl("session · ", "oturum · ") + th.Branch,
 					Value: th.Title,
 				})
 				sessCount++
@@ -174,7 +175,7 @@ func (a *App) buildRefEntries(ws, query string) []refEntry {
 				out = append(out, refEntry{
 					Kind:  "skill",
 					Title: sk.Name,
-					Meta:  "skill · " + sk.Source,
+					Meta:  a.tl("skill · ", "beceri · ") + sk.Source,
 					Value: sk.Name,
 				})
 			}
@@ -233,12 +234,12 @@ func (a *App) applyRefEntry(entry refEntry) {
 			a.AttachedFiles = append(a.AttachedFiles, entry.Value)
 		}
 	case "skill":
-		prefix := fmt.Sprintf("Use skill `%s`: ", entry.Value)
+		prefix := a.tl(fmt.Sprintf("Use skill `%s`: ", entry.Value), fmt.Sprintf("`%s` becerisini kullan: ", entry.Value))
 		if !strings.Contains(a.ComposerText, prefix) {
 			a.ComposerText = strings.TrimSpace(prefix + a.ComposerText)
 		}
 	case "session":
-		a.ComposerText = strings.TrimSpace(a.ComposerText + fmt.Sprintf(" [Ref Session: %s] ", entry.Value))
+		a.ComposerText = strings.TrimSpace(a.ComposerText + a.tl(fmt.Sprintf(" [Ref Session: %s] ", entry.Value), fmt.Sprintf(" [Ref Oturum: %s] ", entry.Value)))
 	}
 	a.RefPopover = false
 	a.RefQuery = ""
@@ -335,9 +336,9 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 						ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 							ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 								ui.Icon(c, IconHistory).Size(12, 12).TextColor(p.MutedForeground)
-								qLabel := fmt.Sprintf("%d queued messages", len(queued))
+								qLabel := a.tl(fmt.Sprintf("%d queued messages", len(queued)), fmt.Sprintf("%d sıradaki mesaj", len(queued)))
 								if len(queued) == 1 {
-									qLabel = "1 queued message"
+									qLabel = a.tl("1 queued message", "1 sıradaki mesaj")
 								}
 								ui.Text(c, qLabel).
 									FontSize(11).FontWeight(600).TextColor(p.MutedForeground)
@@ -350,18 +351,18 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 								Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).Children(func() {
 									ui.Text(c, qText).FontSize(12).TextColor(p.ForegroundSoft).MaxLines(1).Grow(1)
 									ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(3).Children(func() {
-										if toolbarPill(c, p, IconBolt, "Steer now", false, false).Clicked() {
+										if toolbarPill(c, p, IconBolt, a.tl("Steer now", "Şimdi yönlendir"), false, false).Clicked() {
 											a.Engine.PromoteQueuedToSteer(t.ID, qid)
-											c.Toast("Injected as live steer instruction")
+											c.Toast(a.tl("Injected as live steer instruction", "Canlı yönlendirme talimatı olarak eklendi"))
 										}
-										if iconBtn(c, p, IconEdit, 11.5, false, "Edit queued prompt").Clicked() {
+										if iconBtn(c, p, IconEdit, 11.5, false, a.tl("Edit queued prompt", "Sıradaki istemi düzenle")).Clicked() {
 											if popped, ok := a.Engine.RemoveQueuedPrompt(t.ID, qid); ok {
 												a.ComposerText = popped.Text
 												a.AttachedFiles = popped.AttachedFiles
 												a.Attachments = popped.Attachments
 											}
 										}
-										if iconBtn(c, p, IconX, 11.5, false, "Remove").Clicked() {
+										if iconBtn(c, p, IconX, 11.5, false, a.tl("Remove", "Kaldır")).Clicked() {
 											a.Engine.RemoveQueuedPrompt(t.ID, qid)
 										}
 									})
@@ -379,7 +380,7 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 							ui.Text(c, strings.ReplaceAll(a.ComposerQuote, "\n", " ")).
 								FontSize(11.5).TextColor(p.MutedForeground).MaxLines(1)
 						})
-						if iconBtn(c, p, IconX, 12, false, "Clear quote").Clicked() {
+						if iconBtn(c, p, IconX, 12, false, a.tl("Clear quote", "Alıntıyı temizle")).Clicked() {
 							a.ComposerQuote = ""
 						}
 					})
@@ -391,14 +392,14 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 						ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 							ui.Icon(c, IconHistory).Size(12, 12).TextColor(p.MutedForeground)
-							ui.Text(c, "Stashed draft: "+truncateSingle(stashed, 48)).FontSize(11.5).TextColor(p.MutedForeground)
+							ui.Text(c, a.tl("Stashed draft: ", "Kaydedilen taslak: ")+truncateSingle(stashed, 48)).FontSize(11.5).TextColor(p.MutedForeground)
 						})
 						ui.Row(c).Gap(4).Children(func() {
-							if toolbarPill(c, p, nil, "Restore (⌘S)", false, false).Clicked() {
+							if toolbarPill(c, p, nil, a.tl("Restore (⌘S)", "Geri yükle (⌘S)"), false, false).Clicked() {
 								a.ComposerText = t.StashedDraft
 								t.StashedDraft = ""
 							}
-							if iconBtn(c, p, IconX, 11.5, false, "Discard stash").Clicked() {
+							if iconBtn(c, p, IconX, 11.5, false, a.tl("Discard stash", "Taslağı at")).Clicked() {
 								t.StashedDraft = ""
 							}
 						})
@@ -410,7 +411,7 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 			if dropped := card.DroppedFiles(); len(dropped) > 0 {
 				n := a.attachLocalPaths(dropped)
 				if n > 0 {
-					c.Toast(fmt.Sprintf("Attached %d dropped file(s)", n))
+					c.Toast(a.tl(fmt.Sprintf("Attached %d dropped file(s)", n), fmt.Sprintf("%d bırakılan dosya eklendi", n)))
 				}
 			}
 			dragOver := card.FileDragOver()
@@ -432,7 +433,7 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 						BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 						AlignItems(ui.Center).Justify(ui.Center).Gap(8).Children(func() {
 							ui.Icon(c, IconPaperclip).Size(13, 13).TextColor(p.Ember)
-							ui.Text(c, "Drop images or workspace files to attach").FontSize(12).FontWeight(500).TextColor(p.Ember)
+							ui.Text(c, a.tl("Drop images or workspace files to attach", "Eklemek için görsel veya çalışma alanı dosyalarını bırakın")).FontSize(12).FontWeight(500).TextColor(p.Ember)
 						})
 				}
 
@@ -553,7 +554,7 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 				})
 				editorRow.MinHeight(animEditorMinH + 16).Children(func() {
 					textArea = ui.TextAreaBase(c, &a.ComposerText).
-						Label("Message input").
+						Label(a.tl("Message input", "Mesaj girişi")).
 						Grow(1).MinWidth(0).MinHeight(animEditorMinH).
 						Lines(2, maxLines).
 						FontSize(a.Engine.Config.UI.FontSize).
@@ -567,7 +568,7 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 						d := svc.ReadClipboardData(transfer.FileList, transfer.PNG)
 						if files, err := d.Files(); err == nil && len(files) > 0 {
 							if n := a.attachLocalPaths(files); n > 0 {
-								a.PendingToast = a.tr(fmt.Sprintf("Attached %d pasted file(s)", n), fmt.Sprintf("已粘贴 %d 个文件", n))
+								a.PendingToast = a.tl(fmt.Sprintf("Attached %d pasted file(s)", n), fmt.Sprintf("%d yapıştırılmış dosya eklendi", n))
 								return true
 							}
 						}
@@ -728,36 +729,36 @@ func (a *App) renderComposerToolbar(c *ui.Context, p Palette, t *agent.Thread, w
 		// LEFT CLUSTER (4 calm anchors — responsive to narrow 3-pane splits!): [Attach] [@] [Tools] [Workspace/Branch ▾]
 		ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(2).Children(func() {
 			// 1. Native macOS File & Image Picker (1-click opens Finder file dialog; right-click also offers path input)
-			attBtn := iconBtn(c, p, IconPaperclip, 13.5, a.AttachPathPopover, "Attach images or local files")
+			attBtn := iconBtn(c, p, IconPaperclip, 13.5, a.AttachPathPopover, a.tl("Attach images or local files", "Görsel veya yerel dosya ekle"))
 			if attBtn.Clicked() {
 				a.PickFilesNative(ws)
 			}
 			attBtn.PopoverMenu(func(m *ui.Menu) {
-				if m.Item("Choose Images or Files…").Chosen() {
+				if m.Item(a.tl("Choose Images or Files…", "Görsel veya Dosya Seç…")).Chosen() {
 					a.PickFilesNative(ws)
 				}
-				if m.Item("Attach by File Path…").Chosen() {
+				if m.Item(a.tl("Attach by File Path…", "Dosya Yolu ile Ekle…")).Chosen() {
 					a.AttachPathPopover = true
 				}
 			})
 			anchoredPopover(c, p, attBtn, &a.AttachPathPopover, 332, true, false, func() {
 				ui.Column(c).FillWidth().Padding(12).Gap(8).Children(func() {
 					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, "Attach Image or Local File").FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
+						ui.Text(c, a.tl("Attach Image or Local File", "Görsel veya Yerel Dosya Ekle")).FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
 						if a.win != nil {
-							if toolbarPill(c, p, IconFolder, "Browse…", false, false).Clicked() {
+							if toolbarPill(c, p, IconFolder, a.tl("Browse…", "Gözat…"), false, false).Clicked() {
 								a.AttachPathPopover = false
 								a.PickFilesNative(ws)
 							}
 						}
 					})
-					in := styledInputFocus(c, p, &a.AttachPathDraft, "/path/to/screenshot.png or file…")
+					in := styledInputFocus(c, p, &a.AttachPathDraft, a.tl("/path/to/screenshot.png or file…", "/path/to/screenshot.png veya dosya…"))
 					submitAtt := in.Submitted()
 					ui.Row(c).FillWidth().Justify(ui.End).Gap(6).Children(func() {
-						if ghostBtn(c, p, "Cancel").Clicked() {
+						if ghostBtn(c, p, a.tl("Cancel", "İptal")).Clicked() {
 							a.AttachPathPopover = false
 						}
-						if primaryBtn(c, p, "Attach").Clicked() {
+						if primaryBtn(c, p, a.tl("Attach", "Ekle")).Clicked() {
 							submitAtt = true
 						}
 					})
@@ -769,9 +770,9 @@ func (a *App) renderComposerToolbar(c *ui.Context, p Palette, t *agent.Thread, w
 						if a.attachLocalPaths([]string{cand}) > 0 {
 							a.AttachPathDraft = ""
 							a.AttachPathPopover = false
-							c.Toast("Attached file")
+							c.Toast(a.tl("Attached file", "Dosya eklendi"))
 						} else {
-							c.Toast("File not found: " + cand)
+							c.Toast(a.tl("File not found: ", "Dosya bulunamadı: ") + cand)
 						}
 					}
 				})
@@ -882,25 +883,31 @@ func (a *App) renderComposerToolbar(c *ui.Context, p Palette, t *agent.Thread, w
 					eff = "high"
 				}
 				effLbl := strings.ToUpper(eff[:1]) + eff[1:]
-				if eff == "medium" {
-					effLbl = "Med"
+				if eff == "low" {
+					effLbl = a.tl("Low", "Düşük")
+				} else if eff == "medium" {
+					effLbl = a.tl("Med", "Orta")
+				} else if eff == "high" {
+					effLbl = a.tl("High", "Yüksek")
+				} else if eff == "max" {
+					effLbl = a.tl("Max", "Maksimum")
 				} else if eff == "none" {
-					effLbl = "Off"
+					effLbl = a.tl("Off", "Kapalı")
 				}
 				if compact {
 					effLbl = ""
 				}
 				reasBtn := toolbarPill(c, p, IconLightbulb, effLbl, a.ReasoningPopover, false)
-				reasBtn.Tooltip("Reasoning effort: " + eff)
+				reasBtn.Tooltip(a.tl("Reasoning effort: ", "Akıl yürütme eforu: ") + eff)
 				if reasBtn.Clicked() {
 					a.ReasoningPopover = !a.ReasoningPopover
 				}
 				effChoices := []struct{ id, label, desc string }{
-					{"none", "Off", "Direct output without thinking"},
-					{"low", "Low", "Brief fast thinking"},
-					{"medium", "Medium", "Balanced reasoning"},
-					{"high", "High", "Deep verification"},
-					{"max", "Max", "Maximum thinking budget"},
+					{"none", a.tl("Off", "Kapalı"), a.tl("Direct output without thinking", "Düşünmeden doğrudan çıktı")},
+					{"low", a.tl("Low", "Düşük"), a.tl("Brief fast thinking", "Kısa ve hızlı düşünme")},
+					{"medium", a.tl("Medium", "Orta"), a.tl("Balanced reasoning", "Dengeli akıl yürütme")},
+					{"high", a.tl("High", "Yüksek"), a.tl("Deep verification", "Derin doğrulama")},
+					{"max", a.tl("Max", "Maksimum"), a.tl("Maximum thinking budget", "Maksimum düşünme bütçesi")},
 				}
 				if len(spec.ReasoningEfforts) > 0 {
 					var filtered []struct{ id, label, desc string }
@@ -920,7 +927,7 @@ func (a *App) renderComposerToolbar(c *ui.Context, p Palette, t *agent.Thread, w
 				}
 				anchoredPopover(c, p, reasBtn, &a.ReasoningPopover, 196, true, true, func() {
 					ui.Column(c).FillWidth().Padding(6).Gap(2).Children(func() {
-						ui.Text(c, "Reasoning Effort").FontSize(10.5).FontWeight(600).TextColor(p.Faint).Padding(4, 8)
+						ui.Text(c, a.tl("Reasoning Effort", "Akıl Yürütme Eforu")).FontSize(10.5).FontWeight(600).TextColor(p.Faint).Padding(4, 8)
 						for _, opt := range effChoices {
 							oid := opt.id
 							isSel := strings.EqualFold(a.Engine.Config.ReasoningEffort, oid)
@@ -972,11 +979,11 @@ func (a *App) renderComposerToolbar(c *ui.Context, p Palette, t *agent.Thread, w
 			}
 			anchoredPopover(c, p, autAnchor, &a.AutonomyPopover, 232, true, true, func() {
 				ui.Column(c).FillWidth().Padding(6).Gap(2).Children(func() {
-					ui.Text(c, "Autonomy Mode").FontSize(10.5).FontWeight(600).TextColor(p.Faint).Padding(4, 8)
+					ui.Text(c, a.tl("Autonomy Mode", "Özerklik Modu")).FontSize(10.5).FontWeight(600).TextColor(p.Faint).Padding(4, 8)
 					for _, m := range []struct{ id, name, sub string }{
-						{"ask", "Ask Every Command", "Confirm before any shell tool runs"},
-						{"auto", "Smart Auto", "Auto-run safe tests/reads; ask on mutations"},
-						{"turbo", "Turbo Autonomous", "Zero prompts — maximum execution speed"},
+						{"ask", a.tl("Ask Every Command", "Her Komutta Sor"), a.tl("Confirm before any shell tool runs", "Herhangi bir kabuk aracı çalışmadan önce onayla")},
+						{"auto", a.tl("Smart Auto", "Akıllı Otomatik"), a.tl("Auto-run safe tests/reads; ask on mutations", "Güvenli test/okumaları otomatik çalıştır; değişikliklerde sor")},
+						{"turbo", a.tl("Turbo Autonomous", "Turbo Otonom"), a.tl("Zero prompts — maximum execution speed", "Sıfır istem — maksimum yürütme hızı")},
 					} {
 						mid := m.id
 						sel := autMode == mid
@@ -1033,7 +1040,7 @@ func (a *App) renderComposerToolbar(c *ui.Context, p Palette, t *agent.Thread, w
 			}
 			gaugeAnchor := ui.Box(c).Size(26, 26).Radius(6).Shrink(0).
 				AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).
-				Tooltip(fmt.Sprintf("Context: %s / %s (%d%%)", formatContextCount(ctxUsed), formatContextCount(ctxWin), int(ratio*100)))
+				Tooltip(a.tl(fmt.Sprintf("Context: %s / %s (%d%%)", formatContextCount(ctxUsed), formatContextCount(ctxWin), int(ratio*100)), fmt.Sprintf("Bağlam: %s / %s (%%%d)", formatContextCount(ctxUsed), formatContextCount(ctxWin), int(ratio*100))))
 			if gaugeAnchor.Hovered() || a.ContextGaugePopover {
 				gaugeAnchor.Background(p.Muted)
 			}
@@ -1057,15 +1064,15 @@ func (a *App) renderComposerToolbar(c *ui.Context, p Palette, t *agent.Thread, w
 				ui.Column(c).FillWidth().Padding(12).Gap(8).Children(func() {
 					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, a.tr("Context Window", "上下文窗口")).FontSize(12).FontWeight(600).TextColor(p.Foreground)
-						ui.Textf(c, "%.0f%% used", rep.UsedPct).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
+						ui.Textf(c, a.tl("%.0f%% used", "%%%.0f kullanıldı"), rep.UsedPct).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
 					})
 					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
-						ui.Text(c, "Tokens").FontSize(11.5).TextColor(p.MutedForeground)
+						ui.Text(c, a.tl("Tokens", "Token")).FontSize(11.5).TextColor(p.MutedForeground)
 						ui.Textf(c, "%s / %s", formatContextCount(ctxUsed), formatContextCount(ctxWin)).Font(monoFont).FontSize(11).TextColor(p.Foreground)
 					})
 					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
-						ui.Text(c, "KV Prefix Cache").FontSize(11.5).TextColor(p.MutedForeground)
-						ui.Textf(c, "%.0f%% hit", rep.CacheHitPct).Font(monoFont).FontSize(11).TextColor(p.Success)
+						ui.Text(c, a.tl("KV Prefix Cache", "KV Önek Önbelleği")).FontSize(11.5).TextColor(p.MutedForeground)
+						ui.Textf(c, a.tl("%.0f%% hit", "%%%.0f isabet"), rep.CacheHitPct).Font(monoFont).FontSize(11).TextColor(p.Success)
 					})
 					if rep.ImageCount > 0 {
 						ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
@@ -1075,8 +1082,8 @@ func (a *App) renderComposerToolbar(c *ui.Context, p Palette, t *agent.Thread, w
 					}
 					if dedupTok > 0 {
 						ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
-							ui.Text(c, "ReadCache Saved").FontSize(11.5).TextColor(p.MutedForeground)
-							ui.Textf(c, "%s tok", formatIntCommas(dedupTok)).Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft)
+							ui.Text(c, a.tl("ReadCache Saved", "ReadCache Tasarrufu")).FontSize(11.5).TextColor(p.MutedForeground)
+							ui.Textf(c, a.tl("%s tok", "%s token"), formatIntCommas(dedupTok)).Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft)
 						})
 					}
 					ui.Textf(c, a.tr("Auto-compacts at %d%% preserving frozen system prefix.", "达到 %d%% 时自动压缩并保留系统前缀缓存。"), a.Engine.Config.AutoCompactThreshold).
@@ -1118,7 +1125,7 @@ func (a *App) renderComposerToolbar(c *ui.Context, p Palette, t *agent.Thread, w
 			} else {
 				sparkBox := ui.Box(c).Size(26, 26).Radius(6).Shrink(0).AlignItems(ui.Center).Justify(ui.Center)
 				if hasDraft {
-					sparkBox.Cursor(ui.CursorPointer).Tooltip("Optimize prompt with AI (✨)")
+					sparkBox.Cursor(ui.CursorPointer).Tooltip(a.tl("Optimize prompt with AI (✨)", "İstemi AI ile iyileştir (✨)"))
 					if sparkBox.Hovered() {
 						sparkBox.Background(p.Muted)
 					}
@@ -1148,7 +1155,7 @@ func (a *App) renderComposerToolbar(c *ui.Context, p Palette, t *agent.Thread, w
 				// Stop active stream
 				stopBtn := ui.Box(c).Size(28, 28).Radius(14).Shrink(0).
 					Background(p.DestructiveBg).Border(1, p.Destructive).
-					AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Tooltip("Stop generation")
+					AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Tooltip(a.tl("Stop generation", "Üretimi durdur"))
 				stopBtn.Children(func() {
 					ui.Icon(c, IconSquare).Size(10, 10).TextColor(p.Destructive)
 				})
@@ -1157,9 +1164,9 @@ func (a *App) renderComposerToolbar(c *ui.Context, p Palette, t *agent.Thread, w
 				}
 			} else if isWorking && canSubmit {
 				// Queue / Steer while working
-				qTip := "Queue follow-up message"
+				qTip := a.tl("Queue follow-up message", "Takip mesajını sıraya ekle")
 				if a.Engine.Config.FollowUpMode == "steer" {
-					qTip = "Steer active agent live"
+					qTip = a.tl("Steer active agent live", "Aktif ajanı canlı yönlendir")
 				}
 				qBtn := ui.Box(c).Size(28, 28).Radius(14).Shrink(0).
 					Background(p.Ember).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Tooltip(qTip)
@@ -1260,7 +1267,7 @@ func (a *App) renderGroupedModelPopover(c *ui.Context, p Palette, anchor ui.Elem
 				AlignItems(ui.Center).Gap(6).Children(func() {
 					ui.Icon(c, IconSearch).Size(13, 13).TextColor(p.Faint)
 					searchIn := ui.TextInputBase(c, &a.ModelSearch).Grow(1).MinWidth(0).FontSize(12.5).TextColor(p.Foreground).
-						Placeholder("Search models…").PlaceholderColor(p.Faint).AutoFocus()
+						Placeholder(a.tl("Search models…", "Modelleri ara…")).PlaceholderColor(p.Faint).AutoFocus()
 					searchIn.OnTextKey(func(k ui.TextKey) bool {
 						if len(flat) == 0 {
 							return false
@@ -1278,10 +1285,10 @@ func (a *App) renderGroupedModelPopover(c *ui.Context, p Palette, anchor ui.Elem
 						}
 						return false
 					})
-					syncBtn := iconBtn(c, p, IconRefresh, 12, false, "Sync /models from API endpoints")
+					syncBtn := iconBtn(c, p, IconRefresh, 12, false, a.tl("Sync /models from API endpoints", "API uç noktalarından /models senkronize et"))
 					if syncBtn.Clicked() {
 						a.Engine.SyncAllProviderModels()
-						c.Toast("Syncing live /models from enabled providers…")
+						c.Toast(a.tl("Syncing live /models from enabled providers…", "Etkin sağlayıcılardan canlı /models senkronize ediliyor…"))
 					}
 				})
 
@@ -1340,7 +1347,7 @@ func (a *App) renderGroupedModelPopover(c *ui.Context, p Palette, anchor ui.Elem
 										syncRow.Background(p.Muted)
 									}
 									syncRow.Children(func() {
-										ui.Text(c, "Sign in or sync models in Settings…").FontSize(11.5).TextColor(p.MutedForeground).SingleLine()
+										ui.Text(c, a.tl("Sign in or sync models in Settings…", "Ayarlar'dan giriş yapın veya modelleri senkronize edin…")).FontSize(11.5).TextColor(p.MutedForeground).SingleLine()
 									})
 									if syncRow.Clicked() {
 										a.ModelPopover = false
@@ -1397,7 +1404,7 @@ func (a *App) renderGroupedModelPopover(c *ui.Context, p Palette, anchor ui.Elem
 					}
 
 					if len(flat) == 0 {
-						ui.Text(c, "No matching models enabled").FontSize(12).TextColor(p.MutedForeground).Padding(12)
+						ui.Text(c, a.tl("No matching models enabled", "Eşleşen etkin model yok")).FontSize(12).TextColor(p.MutedForeground).Padding(12)
 					}
 				})
 			})
@@ -1412,7 +1419,7 @@ func (a *App) renderGroupedModelPopover(c *ui.Context, p Palette, anchor ui.Elem
 			footer.Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 					ui.Icon(c, IconPlus).Size(12, 12).TextColor(p.MutedForeground)
-					ui.Text(c, "Manage Providers & Custom Endpoints…").FontSize(11.5).FontWeight(500).TextColor(p.ForegroundSoft)
+					ui.Text(c, a.tl("Manage Providers & Custom Endpoints…", "Sağlayıcıları ve Özel Uç Noktaları Yönet…")).FontSize(11.5).FontWeight(500).TextColor(p.ForegroundSoft)
 				})
 				ui.Icon(c, IconChevronRight).Size(11, 11).TextColor(p.Faint)
 			})
@@ -1464,12 +1471,12 @@ func (a *App) renderModelPickerRow(c *ui.Context, p Palette, item modelRowItem, 
 			if mKind == "image" {
 				ui.Row(c).Padding(1, 5).Radius(4).Background(p.Canvas).Border(1, p.Border).AlignItems(ui.Center).Gap(3).Children(func() {
 					ui.Icon(c, IconCamera).Size(10, 10).TextColor(p.Ember)
-					ui.Text(c, "IMAGE").Font(monoFont).FontSize(8.5).TextColor(p.MutedForeground).SingleLine()
+					ui.Text(c, a.tl("IMAGE", "GÖRSEL")).Font(monoFont).FontSize(8.5).TextColor(p.MutedForeground).SingleLine()
 				})
 			} else if mKind == "video" {
 				ui.Row(c).Padding(1, 5).Radius(4).Background(p.Canvas).Border(1, p.Border).AlignItems(ui.Center).Gap(3).Children(func() {
 					ui.Icon(c, IconVideo).Size(10, 10).TextColor(p.Ember)
-					ui.Text(c, "VIDEO").Font(monoFont).FontSize(8.5).TextColor(p.MutedForeground).SingleLine()
+					ui.Text(c, a.tl("VIDEO", "VİDEO")).Font(monoFont).FontSize(8.5).TextColor(p.MutedForeground).SingleLine()
 				})
 			} else {
 				if item.Model.SupportsTools {
@@ -1529,11 +1536,11 @@ func (a *App) renderSlashAnchoredPopover(c *ui.Context, p Palette, anchor ui.Ele
 						it := item
 						if it.Kind != lastKind {
 							lastKind = it.Kind
-							secTitle := "COMMANDS"
+							secTitle := a.tl("COMMANDS", "KOMUTLAR")
 							if it.Kind == "prompt" {
-								secTitle = "PROMPT TEMPLATES"
+								secTitle = a.tl("PROMPT TEMPLATES", "İSTEM ŞABLONLARI")
 							} else if it.Kind == "skill" {
-								secTitle = "SKILLS"
+								secTitle = a.tl("SKILLS", "BECERİLER")
 							}
 							ui.Row(c).FillWidth().Height(20).Padding(0, 8).AlignItems(ui.Center).Children(func() {
 								ui.Text(c, secTitle).FontSize(9.5).FontWeight(600).TextColor(p.Faint)
@@ -1642,16 +1649,16 @@ func (a *App) renderRefAnchoredPopover(c *ui.Context, p Palette, anchor ui.Eleme
 					lastGroup := ""
 					for idx, item := range entries {
 						it := item
-						grp := "WORKSPACE FILES"
+						grp := a.tl("WORKSPACE FILES", "ÇALIŞMA ALANI DOSYALARI")
 						switch it.Kind {
 						case "context":
-							grp = "LIVE CONTEXT"
+							grp = a.tl("LIVE CONTEXT", "CANLI BAĞLAM")
 						case "file", "folder":
-							grp = "WORKSPACE FILES & FOLDERS"
+							grp = a.tl("WORKSPACE FILES & FOLDERS", "ÇALIŞMA ALANI DOSYALARI VE KLASÖRLERİ")
 						case "session":
-							grp = "SESSIONS"
+							grp = a.tl("SESSIONS", "OTURUMLAR")
 						case "skill":
-							grp = "SKILLS"
+							grp = a.tl("SKILLS", "BECERİLER")
 						}
 						if grp != lastGroup {
 							lastGroup = grp
@@ -1698,57 +1705,61 @@ func (a *App) renderRefAnchoredPopover(c *ui.Context, p Palette, anchor ui.Eleme
 	})
 }
 
-func humanToolInfo(rawName, rawDesc string) (category, title, desc string) {
+func (a *App) humanToolInfo(rawName, rawDesc string) (category, title, desc string) {
 	switch rawName {
 	case "read_file":
-		return "PROJECT & FILES", "Read File", "Read targeted line ranges with dedup cache"
+		return a.tl("PROJECT & FILES", "PROJE VE DOSYALAR"), a.tl("Read File", "Dosya Oku"), a.tl("Read targeted line ranges with dedup cache", "Tekilleştirme önbelleğiyle hedefli satır aralıklarını oku")
 	case "edit_file":
-		return "PROJECT & FILES", "Edit File", "Apply surgical code edits in workspace"
+		return a.tl("PROJECT & FILES", "PROJE VE DOSYALAR"), a.tl("Edit File", "Dosya Düzenle"), a.tl("Apply surgical code edits in workspace", "Çalışma alanında hassas kod değişiklikleri uygula")
 	case "write_file":
-		return "PROJECT & FILES", "Write File", "Create or overwrite files inside workspace"
+		return a.tl("PROJECT & FILES", "PROJE VE DOSYALAR"), a.tl("Write File", "Dosya Yaz"), a.tl("Create or overwrite files inside workspace", "Çalışma alanında dosya oluştur veya üzerine yaz")
 	case "list_files":
-		return "PROJECT & FILES", "Explore Directory", "List workspace files and structure"
+		return a.tl("PROJECT & FILES", "PROJE VE DOSYALAR"), a.tl("Explore Directory", "Dizini Keşfet"), a.tl("List workspace files and structure", "Çalışma alanı dosyalarını ve yapısını listele")
 	case "grep_search":
-		return "PROJECT & FILES", "Search Code (ripgrep)", "Fast regex search across repository"
+		return a.tl("PROJECT & FILES", "PROJE VE DOSYALAR"), a.tl("Search Code (ripgrep)", "Kod Ara (ripgrep)"), a.tl("Fast regex search across repository", "Depoda hızlı regex araması")
 	case "run_shell":
-		return "EXECUTION & AGENTS", "Shell Command", "Run tests, builds, and git commands"
+		return a.tl("EXECUTION & AGENTS", "YÜRÜTME VE AJANLAR"), a.tl("Shell Command", "Kabuk Komutu"), a.tl("Run tests, builds, and git commands", "Testleri, derlemeleri ve git komutlarını çalıştır")
 	case "spawn_subagent":
-		return "EXECUTION & AGENTS", "Parallel Sub-Agent", "Delegate scoped subtasks concurrently"
+		return a.tl("EXECUTION & AGENTS", "YÜRÜTME VE AJANLAR"), a.tl("Parallel Sub-Agent", "Paralel Alt Ajan"), a.tl("Delegate scoped subtasks concurrently", "Kapsamlı alt görevleri eşzamanlı devret")
 	case "read_skill":
-		return "EXECUTION & AGENTS", "Load Skill Guide", "Read local SKILL.md workflows on demand"
+		return a.tl("EXECUTION & AGENTS", "YÜRÜTME VE AJANLAR"), a.tl("Load Skill Guide", "Beceri Kılavuzunu Yükle"), a.tl("Read local SKILL.md workflows on demand", "Yerel SKILL.md iş akışlarını istek üzerine oku")
 	case "ask_user":
-		return "EXECUTION & AGENTS", "Clarifying Question", "Ask structured multiple-choice questions"
-	case "browser_open", "browser_read", "browser_screenshot":
-		return "BROWSER & PREVIEW", strings.ReplaceAll(strings.Title(strings.ReplaceAll(rawName, "_", " ")), "Url", "URL"), rawDesc
+		return a.tl("EXECUTION & AGENTS", "YÜRÜTME VE AJANLAR"), a.tl("Clarifying Question", "Netleştirme Sorusu"), a.tl("Ask structured multiple-choice questions", "Yapılandırılmış çoktan seçmeli sorular sor")
+	case "browser_open":
+		return a.tl("BROWSER & PREVIEW", "TARAYICI VE ÖNİZLEME"), a.tl("Open Browser", "Tarayıcıyı Aç"), rawDesc
+	case "browser_read":
+		return a.tl("BROWSER & PREVIEW", "TARAYICI VE ÖNİZLEME"), a.tl("Read Browser Page", "Tarayıcı Sayfasını Oku"), rawDesc
+	case "browser_screenshot":
+		return a.tl("BROWSER & PREVIEW", "TARAYICI VE ÖNİZLEME"), a.tl("Browser Screenshot", "Tarayıcı Ekran Görüntüsü"), rawDesc
 	case "generate_image":
-		return "MEDIA & ASSETS", "Generate Image", "Render UI assets & images via OpenKodo image models"
+		return a.tl("MEDIA & ASSETS", "MEDYA VE VARLIKLAR"), a.tl("Generate Image", "Görsel Üret"), a.tl("Render UI assets & images via OpenKodo image models", "OpenKodo görsel modelleriyle arayüz varlıkları ve görseller oluştur")
 	case "generate_video":
-		return "MEDIA & ASSETS", "Generate Video", "Render MP4 motion clips via OpenKodo video models"
+		return a.tl("MEDIA & ASSETS", "MEDYA VE VARLIKLAR"), a.tl("Generate Video", "Video Üret"), a.tl("Render MP4 motion clips via OpenKodo video models", "OpenKodo video modelleriyle MP4 hareketli klipler oluştur")
 	default:
-		return "OTHER TOOLS", rawName, rawDesc
+		return a.tl("OTHER TOOLS", "DİĞER ARAÇLAR"), rawName, rawDesc
 	}
 }
 
 func (a *App) renderToolsCapabilitiesPopover(c *ui.Context, p Palette, anchor ui.Element) {
 	anchoredPopover(c, p, anchor, &a.ToolsPopover, 348, true, false, func() {
 		ui.Column(c).FillWidth().Children(func() {
-			popoverSearchHeader(c, p, &a.ToolsSearch, "Search tools, MCP, or skills…", nil)
+			popoverSearchHeader(c, p, &a.ToolsSearch, a.tl("Search tools, MCP, or skills…", "Araç, MCP veya beceri ara…"), nil)
 
 			ui.Row(c).FillWidth().Padding(6, 10).
 				BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 					segmentedControl(c, p, []segmentOption{
-						{ID: "tools", Label: "Tools & MCP"},
-						{ID: "skills", Label: "Skills"},
+						{ID: "tools", Label: a.tl("Tools & MCP", "Araçlar ve MCP")},
+						{ID: "skills", Label: a.tl("Skills", "Beceriler")},
 					}, a.ToolsTab, func(tab string) {
 						a.ToolsTab = tab
 					})
 					if a.ToolsTab == "tools" {
 						ui.Row(c).Gap(3).Children(func() {
-							if toolbarPill(c, p, nil, "Select all", false, false).Clicked() {
+							if toolbarPill(c, p, nil, a.tl("Select all", "Tümünü seç"), false, false).Clicked() {
 								a.Engine.SetAllToolsEnabled(true)
 							}
-							if toolbarPill(c, p, nil, "Clear", false, false).Clicked() {
+							if toolbarPill(c, p, nil, a.tl("Clear", "Temizle"), false, false).Clicked() {
 								a.Engine.SetAllToolsEnabled(false)
 							}
 						})
@@ -1761,7 +1772,7 @@ func (a *App) renderToolsCapabilitiesPopover(c *ui.Context, p Palette, anchor ui
 				ui.Column(c).FillWidth().Gap(2).Children(func() {
 					if a.ToolsTab == "skills" {
 						if len(a.Engine.Skills) == 0 {
-							ui.Text(c, "No SKILL.md files discovered in workspace or ~/.agents/skills.").
+							ui.Text(c, a.tl("No SKILL.md files discovered in workspace or ~/.agents/skills.", "Çalışma alanında veya ~/.agents/skills içinde SKILL.md dosyası bulunamadı.")).
 								FontSize(11.5).TextColor(p.MutedForeground).Padding(8).Wrap()
 						}
 						for _, sk := range a.Engine.Skills {
@@ -1784,8 +1795,8 @@ func (a *App) renderToolsCapabilitiesPopover(c *ui.Context, p Palette, anchor ui
 										ui.Text(c, sk.Description).FontSize(10.5).TextColor(p.MutedForeground).MaxLines(1)
 									}
 								})
-								if toolbarPill(c, p, nil, "Use", false, false).Clicked() {
-									a.ComposerText = strings.TrimSpace(fmt.Sprintf("Use skill `%s`: %s", skName, a.ComposerText))
+								if toolbarPill(c, p, nil, a.tl("Use", "Kullan"), false, false).Clicked() {
+									a.ComposerText = strings.TrimSpace(a.tl(fmt.Sprintf("Use skill `%s`: %s", skName, a.ComposerText), fmt.Sprintf("`%s` becerisini kullan: %s", skName, a.ComposerText)))
 									a.ToolsPopover = false
 								}
 							})
@@ -1797,7 +1808,7 @@ func (a *App) renderToolsCapabilitiesPopover(c *ui.Context, p Palette, anchor ui
 					lastCat := ""
 					for _, td := range tools.Definitions() {
 						name := td.Function.Name
-						cat, humanTitle, humanDesc := humanToolInfo(name, td.Function.Description)
+						cat, humanTitle, humanDesc := a.humanToolInfo(name, td.Function.Description)
 						if q != "" && !strings.Contains(strings.ToLower(name), q) &&
 							!strings.Contains(strings.ToLower(humanTitle), q) &&
 							!strings.Contains(strings.ToLower(humanDesc), q) {
@@ -1826,7 +1837,7 @@ func (a *App) renderToolsCapabilitiesPopover(c *ui.Context, p Palette, anchor ui
 						mcpDefs := a.Engine.MCP.ToolDefinitions()
 						if len(mcpDefs) > 0 {
 							ui.Row(c).FillWidth().Height(22).Padding(0, 6).AlignItems(ui.Center).Children(func() {
-								ui.Text(c, "MCP SERVERS").FontSize(9.5).FontWeight(600).TextColor(p.Faint)
+								ui.Text(c, a.tl("MCP SERVERS", "MCP SUNUCULARI")).FontSize(9.5).FontWeight(600).TextColor(p.Faint)
 							})
 							for _, td := range mcpDefs {
 								name := td.Function.Name
@@ -1854,7 +1865,7 @@ func (a *App) renderToolsCapabilitiesPopover(c *ui.Context, p Palette, anchor ui
 				foot.Background(p.Muted)
 			}
 			foot.Children(func() {
-				ui.Text(c, "Manage MCP Servers & Skills…").FontSize(11).TextColor(p.MutedForeground)
+				ui.Text(c, a.tl("Manage MCP Servers & Skills…", "MCP Sunucularını ve Becerileri Yönet…")).FontSize(11).TextColor(p.MutedForeground)
 				ui.Icon(c, IconChevronRight).Size(11, 11).TextColor(p.Faint)
 			})
 			if foot.Clicked() {
@@ -1870,10 +1881,10 @@ func (a *App) renderWorkspacePopover(c *ui.Context, p Palette, anchor ui.Element
 	anchoredPopover(c, p, anchor, &a.WorkspacePopover, 330, true, false, func() {
 		ui.Column(c).FillWidth().Padding(10).Gap(8).Children(func() {
 			ui.Column(c).FillWidth().Gap(2).Padding(0, 4).Children(func() {
-				ui.Text(c, "Active Workspace").FontSize(10.5).FontWeight(600).TextColor(p.Faint)
+				ui.Text(c, a.tl("Active Workspace", "Etkin Çalışma Alanı")).FontSize(10.5).FontWeight(600).TextColor(p.Faint)
 				ui.Text(c, ws).Font(monoFont).FontSize(11).TextColor(p.Foreground).Wrap()
 				if t != nil {
-					ui.Text(c, "Branch: "+t.Branch).Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground)
+					ui.Text(c, a.tl("Branch: ", "Dal: ")+t.Branch).Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground)
 				}
 			})
 
@@ -1887,15 +1898,15 @@ func (a *App) renderWorkspacePopover(c *ui.Context, p Palette, anchor ui.Element
 			wtRow.Children(func() {
 				ui.Icon(c, IconGitBranch).Size(13.5, 13.5).TextColor(p.Ember)
 				ui.Column(c).Gap(1).Children(func() {
-					ui.Text(c, "New Isolated Git Worktree Session").FontSize(12).FontWeight(500).TextColor(p.Foreground)
-					ui.Text(c, "Run a parallel agent on its own branch").FontSize(10.5).TextColor(p.MutedForeground)
+					ui.Text(c, a.tl("New Isolated Git Worktree Session", "Yeni İzole Git Çalışma Ağacı Oturumu")).FontSize(12).FontWeight(500).TextColor(p.Foreground)
+					ui.Text(c, a.tl("Run a parallel agent on its own branch", "Kendi dalında paralel bir ajan çalıştır")).FontSize(10.5).TextColor(p.MutedForeground)
 				})
 			})
 			if wtRow.Clicked() {
 				a.WorkspacePopover = false
-				nt := a.Engine.NewThreadInWorkspace("Worktree Session", projectGroupKey(t, ws), true)
+				nt := a.Engine.NewThreadInWorkspace(a.tl("Worktree Session", "Çalışma Ağacı Oturumu"), projectGroupKey(t, ws), true)
 				a.NavigateToThread(nt.ID)
-				c.Toast("Spawned isolated worktree " + nt.Branch)
+				c.Toast(a.tl("Spawned isolated worktree ", "İzole çalışma ağacı oluşturuldu ") + nt.Branch)
 			}
 
 			// Remote SSH Session
@@ -1905,7 +1916,7 @@ func (a *App) renderWorkspacePopover(c *ui.Context, p Palette, anchor ui.Element
 			}
 			sshRow.Children(func() {
 				ui.Icon(c, IconServer).Size(13.5, 13.5).TextColor(p.MutedForeground)
-				ui.Text(c, "Connect Remote SSH Workspace…").FontSize(12).TextColor(p.ForegroundSoft)
+				ui.Text(c, a.tl("Connect Remote SSH Workspace…", "Uzak SSH Çalışma Alanına Bağlan…")).FontSize(12).TextColor(p.ForegroundSoft)
 			})
 			if sshRow.Clicked() {
 				a.WorkspacePopover = false
@@ -1916,7 +1927,7 @@ func (a *App) renderWorkspacePopover(c *ui.Context, p Palette, anchor ui.Element
 			// Recent Workspaces list
 			recents := a.Engine.RecentWorkspaces()
 			if len(recents) > 0 {
-				ui.Text(c, "RECENT DIRECTORIES").FontSize(10).FontWeight(600).TextColor(p.Faint).Padding(4, 4, 0, 4)
+				ui.Text(c, a.tl("RECENT DIRECTORIES", "SON DİZİNLER")).FontSize(10).FontWeight(600).TextColor(p.Faint).Padding(4, 4, 0, 4)
 				for _, dir := range recents {
 					d := dir
 					isCur := d == ws
@@ -1943,20 +1954,20 @@ func (a *App) renderWorkspacePopover(c *ui.Context, p Palette, anchor ui.Element
 			// Switch to arbitrary custom folder via native macOS Finder folder picker!
 			ui.Row(c).FillWidth().Gap(6).Children(func() {
 				ui.Box(c).Grow(1).Children(func() {
-					if secondaryBtn(c, p, "Open Local Folder…").Clicked() {
+					if secondaryBtn(c, p, a.tl("Open Local Folder…", "Yerel Klasör Aç…")).Clicked() {
 						a.WorkspacePopover = false
-						a.PickDirectoryNative("Open Workspace Folder", ws, func(chosen string) {
+						a.PickDirectoryNative(a.tl("Open Workspace Folder", "Çalışma Alanı Klasörünü Aç"), ws, func(chosen string) {
 							if t != nil && len(t.Turns) == 0 {
 								a.Engine.ChangeThreadWorkspace(t.ID, chosen)
 							} else {
 								nt := a.Engine.NewThreadInWorkspace("New Session", chosen, a.Engine.Config.AutoWorktree)
 								a.NavigateToThread(nt.ID)
 							}
-							a.PendingToast = "Opened " + filepath.Base(chosen)
+							a.PendingToast = a.tl("Opened ", "Açıldı ") + filepath.Base(chosen)
 						})
 					}
 				})
-				if iconBtn(c, p, IconPlus, 13, false, "New session options…").Clicked() {
+				if iconBtn(c, p, IconPlus, 13, false, a.tl("New session options…", "Yeni oturum seçenekleri…")).Clicked() {
 					a.WorkspacePopover = false
 					a.NewSessionSSH = false
 					a.NewSessionDir = ws
@@ -2011,19 +2022,19 @@ func (a *App) executeSlashCommandNoCtx(raw string, t *agent.Thread) bool {
 	case "/compact":
 		if t != nil {
 			a.Engine.CompactThread(t.ID)
-			a.PendingToast = "Running prefix-preserving compaction…"
+			a.PendingToast = a.tl("Running prefix-preserving compaction…", "Önek koruyan sıkıştırma çalıştırılıyor…")
 		}
 		return true
 	case "/clear":
 		if t != nil {
 			a.Engine.ClearThread(t.ID)
-			a.PendingToast = "Conversation cleared"
+			a.PendingToast = a.tl("Conversation cleared", "Konuşma temizlendi")
 		}
 		return true
 	case "/worktree":
-		nt := a.Engine.NewThread("Parallel Worktree", true)
+		nt := a.Engine.NewThread(a.tl("Parallel Worktree", "Paralel Çalışma Ağacı"), true)
 		a.NavigateToThread(nt.ID)
-		a.PendingToast = "Spawned isolated git worktree: " + nt.Branch
+		a.PendingToast = a.tl("Spawned isolated git worktree: ", "İzole git çalışma ağacı oluşturuldu: ") + nt.Branch
 		return true
 	case "/diff", "/changes":
 		a.OpenDock(DockChanges)
@@ -2052,15 +2063,15 @@ func (a *App) executeSlashCommandNoCtx(raw string, t *agent.Thread) bool {
 		return true
 	case "/turbo":
 		a.Engine.SetAutonomyMode("turbo")
-		a.PendingToast = "Autonomy: Turbo"
+		a.PendingToast = a.tl("Autonomy: Turbo", "Özerklik: Turbo")
 		return true
 	case "/auto":
 		a.Engine.SetAutonomyMode("auto")
-		a.PendingToast = "Autonomy: Smart Auto"
+		a.PendingToast = a.tl("Autonomy: Smart Auto", "Özerklik: Akıllı Otomatik")
 		return true
 	case "/ask":
 		a.Engine.SetAutonomyMode("ask")
-		a.PendingToast = "Autonomy: Ask Every Command"
+		a.PendingToast = a.tl("Autonomy: Ask Every Command", "Özerklik: Her Komutta Sor")
 		return true
 	}
 	return false

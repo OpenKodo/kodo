@@ -552,7 +552,7 @@ func modalShell(c *ui.Context, p Palette, open *bool, width float32, title strin
 					if headerRight != nil {
 						headerRight()
 					}
-					closeBtn := iconBtn(c, p, IconX, 13, false, "Close (Esc)")
+					closeBtn := iconBtn(c, p, IconX, 13, false, uiText("Close (Esc)", "Kapat (Esc)"))
 					if closeBtn.Clicked() {
 						*open = false
 					}
@@ -565,20 +565,20 @@ func modalShell(c *ui.Context, p Palette, open *bool, width float32, title strin
 
 func formatRelativeTime(ts time.Time) string {
 	if ts.IsZero() {
-		return "Now"
+		return uiText("Now", "Şimdi")
 	}
 	d := time.Since(ts)
 	switch {
 	case d < time.Minute:
-		return "Now"
+		return uiText("Now", "Şimdi")
 	case d < time.Hour:
-		return itoa(int(d.Minutes())) + "m"
+		return itoa(int(d.Minutes())) + uiText("m", "dk")
 	case d < 24*time.Hour:
-		return itoa(int(d.Hours())) + "h"
+		return itoa(int(d.Hours())) + uiText("h", "sa")
 	case d < 48*time.Hour:
-		return "Yesterday"
+		return uiText("Yesterday", "Dün")
 	default:
-		return ts.Format("Jan 2")
+		return ts.Format(uiText("Jan 2", "2 Oca"))
 	}
 }
 

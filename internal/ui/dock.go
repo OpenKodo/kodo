@@ -84,15 +84,15 @@ func (a *App) renderWorkbenchDock(c *ui.Context, p Palette, t *agent.Thread) {
 
 					ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(2).Children(func() {
 						maxIcon := IconMaximize
-						maxTip := "Maximize Dock (⌘⌥F)"
+						maxTip := a.tl("Maximize Dock (⌘⌥F)", "Paneli Büyüt (⌘⌥F)")
 						if a.DockMaximized {
 							maxIcon = IconMinimize
-							maxTip = "Restore Side-by-Side Split (⌘⌥F)"
+							maxTip = a.tl("Restore Side-by-Side Split (⌘⌥F)", "Yan Yana Bölmeyi Geri Yükle (⌘⌥F)")
 						}
 						if iconBtn(c, p, maxIcon, 12.5, a.DockMaximized, maxTip).Clicked() {
 							a.DockMaximized = !a.DockMaximized
 						}
-						if iconBtn(c, p, IconX, 13, false, "Close Dock (⌘⌥B)").Clicked() {
+						if iconBtn(c, p, IconX, 13, false, a.tl("Close Dock (⌘⌥B)", "Paneli Kapat (⌘⌥B)")).Clicked() {
 							a.DockOpen = false
 							a.DockMaximized = false
 						}
@@ -136,17 +136,17 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 		ui.Row(c).FillWidth().Height(38).Padding(0, 10).BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 			AlignItems(ui.Center).Gap(5).Children(func() {
 				if a.SelectedExplorerFile != "" {
-					if iconBtn(c, p, IconSidebar, 13, !a.ExplorerHideTree, "Toggle file tree").Clicked() {
+					if iconBtn(c, p, IconSidebar, 13, !a.ExplorerHideTree, a.tl("Toggle file tree", "Dosya ağacını göster/gizle")).Clicked() {
 						a.ExplorerHideTree = !a.ExplorerHideTree
 					}
 				}
 				ui.Box(c).Grow(1).MinWidth(0).Children(func() {
-					searchInput(c, p, &a.ExplorerFilter, "Filter files…")
+					searchInput(c, p, &a.ExplorerFilter, a.tl("Filter files…", "Dosyaları filtrele…"))
 				})
-				if iconBtn(c, p, IconEye, 13, a.ExplorerShowHidden, "Toggle hidden dotfiles").Clicked() {
+				if iconBtn(c, p, IconEye, 13, a.ExplorerShowHidden, a.tl("Toggle hidden dotfiles", "Gizli nokta dosyalarını göster/gizle")).Clicked() {
 					a.ExplorerShowHidden = !a.ExplorerShowHidden
 				}
-				if iconBtn(c, p, IconMinimize, 12.5, false, "Collapse all folders").Clicked() {
+				if iconBtn(c, p, IconMinimize, 12.5, false, a.tl("Collapse all folders", "Tüm klasörleri daralt")).Clicked() {
 					for _, e := range entries {
 						if e.IsDir {
 							a.ExplorerCollapsed[e.RelPath] = true
@@ -246,14 +246,17 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 								if !slices.Contains(a.AttachedFiles, a.SelectedExplorerFile) {
 									a.AttachedFiles = append(a.AttachedFiles, a.SelectedExplorerFile)
 								}
-								a.ComposerQuote = fmt.Sprintf("Inspect `%s` (%d lines)", a.SelectedExplorerFile, totalLines)
-								c.Toast("Referenced @" + a.SelectedExplorerFile + " in chat")
+								a.ComposerQuote = a.tl(
+									fmt.Sprintf("Inspect `%s` (%d lines)", a.SelectedExplorerFile, totalLines),
+									fmt.Sprintf("`%s` dosyasını incele (%d satır)", a.SelectedExplorerFile, totalLines),
+								)
+								c.Toast(a.tl(fmt.Sprintf("Referenced @%s in chat", a.SelectedExplorerFile), fmt.Sprintf("Sohbette @%s referans alındı", a.SelectedExplorerFile)))
 							}
-							if iconBtn(c, p, IconCopy, 12, false, "Copy file content").Clicked() && err == nil && !isBin {
+							if iconBtn(c, p, IconCopy, 12, false, a.tl("Copy file content", "Dosya içeriğini kopyala")).Clicked() && err == nil && !isBin {
 								c.WriteClipboard(content)
 								c.Toast(a.tr("Copied file", "已复制文件内容"))
 							}
-							if iconBtn(c, p, IconX, 12, false, "Close file").Clicked() {
+							if iconBtn(c, p, IconX, 12, false, a.tl("Close file", "Dosyayı kapat")).Clicked() {
 								a.SelectedExplorerFile = ""
 							}
 						})
@@ -261,11 +264,11 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 
 				ui.Scroll(c).Grow(1).FillWidth().MinHeight(0).Padding(10, 10).Children(func() {
 					if err != nil {
-						ui.Text(c, "Cannot read file: "+err.Error()).FontSize(12).TextColor(p.Destructive)
+						ui.Text(c, a.tl("Cannot read file: "+err.Error(), "Dosya okunamadı: "+err.Error())).FontSize(12).TextColor(p.Destructive)
 						return
 					}
 					if isBin {
-						ui.Text(c, "[Binary file — cannot display text preview]").Font(monoFont).FontSize(11.5).TextColor(p.MutedForeground)
+						ui.Text(c, a.tl("[Binary file — cannot display text preview]", "[İkili dosya — metin önizlemesi gösterilemiyor]")).Font(monoFont).FontSize(11.5).TextColor(p.MutedForeground)
 						return
 					}
 					ui.Column(c).FillWidth().Gap(2).Children(func() {
@@ -275,12 +278,12 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 							lnBox := ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Start)
 							lnBox.Children(func() {
 								numBtn := ui.Box(c).Width(28).Shrink(0).Cursor(ui.CursorPointer).
-									Tooltip(fmt.Sprintf("Click to reference %s:%d in chat", filepath.Base(a.SelectedExplorerFile), lineNum)).Children(func() {
+									Tooltip(a.tl(fmt.Sprintf("Click to reference %s:%d in chat", filepath.Base(a.SelectedExplorerFile), lineNum), fmt.Sprintf("Sohbette %s:%d referansı eklemek için tıklayın", filepath.Base(a.SelectedExplorerFile), lineNum))).Children(func() {
 									ui.Textf(c, "%4d", lineNum).Font(monoFont).FontSize(10).TextColor(p.Faint)
 								})
 								if numBtn.Clicked() {
 									a.ComposerQuote = fmt.Sprintf("%s:%d  %s", a.SelectedExplorerFile, lineNum, strings.TrimSpace(lineTxt))
-									c.Toast(fmt.Sprintf("Quoted %s:%d into chat", filepath.Base(a.SelectedExplorerFile), lineNum))
+									c.Toast(a.tl(fmt.Sprintf("Quoted %s:%d into chat", filepath.Base(a.SelectedExplorerFile), lineNum), fmt.Sprintf("%s:%d sohbete alıntılandı", filepath.Base(a.SelectedExplorerFile), lineNum)))
 								}
 								ui.Box(c).Grow(1).MinWidth(0).Children(func() {
 									renderHighlightedCodeLine(c, p, lineTxt)
@@ -294,9 +297,9 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 					ui.Row(c).FillWidth().Height(34).Padding(0, 12).Background(p.Canvas).
 						BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 						Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-							ui.Text(c, a.tr(
+							ui.Text(c, a.tl(
 								fmt.Sprintf("Showing first %d of %s lines", maxPreviewLines, formatIntCommas(totalLines)),
-								fmt.Sprintf("当前显示前 %d / %s 行", maxPreviewLines, formatIntCommas(totalLines)),
+								fmt.Sprintf("İlk %d / %s satır gösteriliyor", maxPreviewLines, formatIntCommas(totalLines)),
 							)).FontSize(11).TextColor(p.MutedForeground)
 							if toolbarPill(c, p, nil, a.tr("Load full file", "加载完整文件"), false, false).Clicked() {
 								a.ExplorerFullFile[a.SelectedExplorerFile] = true
@@ -343,14 +346,14 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 		ui.Row(c).FillWidth().Padding(7, 10).BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-					ui.Textf(c, "%d changed", len(diffs)).FontSize(12).FontWeight(600).TextColor(p.Foreground).SingleLine()
+					ui.Text(c, a.tl(fmt.Sprintf("%d changed", len(diffs)), fmt.Sprintf("%d değişiklik", len(diffs)))).FontSize(12).FontWeight(600).TextColor(p.Foreground).SingleLine()
 					mode := "unified"
 					if useSplit {
 						mode = "sbs"
 					}
 					segmentedControl(c, p, []segmentOption{
-						{ID: "unified", Label: "Unified"},
-						{ID: "sbs", Label: "Split"},
+						{ID: "unified", Label: a.tl("Unified", "Birleşik")},
+						{ID: "sbs", Label: a.tl("Split", "Yan Yana")},
 					}, mode, func(sel string) {
 						a.DiffModeUserSet = true
 						a.SideBySideDiff = (sel == "sbs")
@@ -360,11 +363,11 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 					})
 				})
 				ui.Row(c).Gap(4).Children(func() {
-					if iconBtn(c, p, IconRefresh, 12.5, false, "Refresh diff").Clicked() && t != nil {
+					if iconBtn(c, p, IconRefresh, 12.5, false, a.tl("Refresh diff", "Farkı yenile")).Clicked() && t != nil {
 						a.InvalidateGitDockCache()
 						a.Engine.RefreshThreadDiff(t.ID)
 					}
-					if toolbarPill(c, p, IconGitCommit, "Commit →", false, false).Clicked() {
+					if toolbarPill(c, p, IconGitCommit, a.tl("Commit →", "Commit'e git →"), false, false).Clicked() {
 						a.InvalidateGitDockCache()
 						a.DockTab = DockCommit
 					}
@@ -374,8 +377,8 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 		if len(diffs) == 0 {
 			ui.Column(c).Grow(1).FillWidth().AlignItems(ui.Center).Justify(ui.Center).Gap(6).Padding(24).Children(func() {
 				ui.Icon(c, IconCheck).Size(20, 20).TextColor(p.Success)
-				ui.Text(c, "Working tree is clean").FontSize(13.5).FontWeight(600).TextColor(p.Foreground)
-				ui.Text(c, "All file modifications and untracked files created by Kodo appear here live.").
+				ui.Text(c, a.tl("Working tree is clean", "Çalışma ağacı temiz")).FontSize(13.5).FontWeight(600).TextColor(p.Foreground)
+				ui.Text(c, a.tl("All file modifications and untracked files created by Kodo appear here live.", "Kodo tarafından oluşturulan tüm dosya değişiklikleri ve izlenmeyen dosyalar burada canlı görünür.")).
 					FontSize(12).TextColor(p.MutedForeground).Wrap()
 			})
 			return
@@ -437,30 +440,33 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Children(func() {
 				ui.Text(c, active.Path).Font(monoFont).FontSize(11.5).FontWeight(600).TextColor(p.Foreground).MaxLines(1).Grow(1)
 				ui.Row(c).Shrink(0).Gap(3).Children(func() {
-					if toolbarPill(c, p, IconMessage, "Ask", false, false).Clicked() {
+					if toolbarPill(c, p, IconMessage, a.tl("Ask", "Sor"), false, false).Clicked() {
 						if !slices.Contains(a.AttachedFiles, active.Path) {
 							a.AttachedFiles = append(a.AttachedFiles, active.Path)
 						}
-						a.ComposerQuote = fmt.Sprintf("Diff in %s (+%d -%d)", active.Path, active.Insertions, active.Deletions)
-						c.Toast("Quoted " + filepath.Base(active.Path) + " diff into chat")
+						a.ComposerQuote = a.tl(
+							fmt.Sprintf("Diff in %s (+%d -%d)", active.Path, active.Insertions, active.Deletions),
+							fmt.Sprintf("%s farkı (+%d -%d)", active.Path, active.Insertions, active.Deletions),
+						)
+						c.Toast(a.tl(fmt.Sprintf("Quoted %s diff into chat", filepath.Base(active.Path)), fmt.Sprintf("%s farkı sohbete alıntılandı", filepath.Base(active.Path))))
 					}
-					if toolbarPill(c, p, IconPlus, "Stage", false, false).Clicked() {
+					if toolbarPill(c, p, IconPlus, a.tl("Stage", "Hazırla"), false, false).Clicked() {
 						if err := worktree.StageFile(ws, active.Path); err != nil {
-							c.Toast("Stage failed: " + err.Error())
+							c.Toast(a.tl("Stage failed: "+err.Error(), "Hazırlama başarısız: "+err.Error()))
 						} else {
 							a.InvalidateGitDockCache()
-							c.Toast("Staged " + filepath.Base(active.Path))
+							c.Toast(a.tl("Staged "+filepath.Base(active.Path), "Hazırlandı: "+filepath.Base(active.Path)))
 						}
 					}
-					if toolbarPill(c, p, IconRollback, "Revert", false, false).Clicked() {
+					if toolbarPill(c, p, IconRollback, a.tl("Revert", "Geri Al"), false, false).Clicked() {
 						if err := worktree.DiscardFile(ws, active.Path); err != nil {
-							c.Toast("Revert failed: " + err.Error())
+							c.Toast(a.tl("Revert failed: "+err.Error(), "Geri alma başarısız: "+err.Error()))
 						} else {
 							a.InvalidateGitDockCache()
 							if t != nil {
 								a.Engine.RefreshThreadDiff(t.ID)
 							}
-							c.Toast("Reverted " + filepath.Base(active.Path))
+							c.Toast(a.tl("Reverted "+filepath.Base(active.Path), "Geri alındı: "+filepath.Base(active.Path)))
 						}
 					}
 				})
@@ -477,9 +483,9 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 								BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 								Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 									ui.Text(c, hunkTxt).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).MaxLines(1)
-									if toolbarPill(c, p, nil, "Ask →", false, false).Clicked() {
+									if toolbarPill(c, p, nil, a.tl("Ask →", "Sor →"), false, false).Clicked() {
 										a.ComposerQuote = fmt.Sprintf("%s %s", active.Path, hunkTxt)
-										c.Toast("Quoted diff hunk into chat")
+										c.Toast(a.tl("Quoted diff hunk into chat", "Fark bloğu sohbete alıntılandı"))
 									}
 								})
 							continue
@@ -500,9 +506,9 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 								BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 								Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 									ui.Text(c, hunkTxt).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).MaxLines(1)
-									if toolbarPill(c, p, nil, "Ask →", false, false).Clicked() {
+									if toolbarPill(c, p, nil, a.tl("Ask →", "Sor →"), false, false).Clicked() {
 										a.ComposerQuote = fmt.Sprintf("%s %s", active.Path, hunkTxt)
-										c.Toast("Quoted diff hunk into chat")
+										c.Toast(a.tl("Quoted diff hunk into chat", "Fark bloğu sohbete alıntılandı"))
 									}
 								})
 							continue
@@ -614,7 +620,7 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 	ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
 		if !st.IsRepo {
 			ui.Column(c).Grow(1).FillWidth().AlignItems(ui.Center).Justify(ui.Center).Gap(8).Padding(24).Children(func() {
-				ui.Text(c, "Not a Git Repository").FontSize(13.5).FontWeight(600).TextColor(p.Foreground)
+				ui.Text(c, a.tl("Not a Git Repository", "Git Deposu Değil")).FontSize(13.5).FontWeight(600).TextColor(p.Foreground)
 				ui.Text(c, ws).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
 			})
 			return
@@ -629,7 +635,7 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 				}
 				anchoredPopover(c, p, brAnchor, &a.BranchPopoverOpen, 250, false, false, func() {
 					ui.Column(c).FillWidth().Padding(8).Gap(6).Children(func() {
-						ui.Text(c, "Switch or Create Branch").FontSize(10.5).FontWeight(600).TextColor(p.Faint).Padding(2, 4)
+						ui.Text(c, a.tl("Switch or Create Branch", "Dal Değiştir veya Oluştur")).FontSize(10.5).FontWeight(600).TextColor(p.Faint).Padding(2, 4)
 						for _, bName := range st.Branches {
 							bn := bName
 							isCur := bn == st.Branch
@@ -645,7 +651,7 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 							})
 							if r.Clicked() && !isCur {
 								if err := worktree.SwitchOrCreateBranch(ws, bn, false); err != nil {
-									c.Toast("Checkout failed: " + err.Error())
+									c.Toast(a.tl("Checkout failed: "+err.Error(), "Checkout başarısız: "+err.Error()))
 								} else {
 									a.InvalidateGitDockCache()
 									if t != nil {
@@ -657,14 +663,14 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 						}
 						ui.Box(c).FillWidth().Height(1).Background(p.Border)
 						ui.Row(c).FillWidth().Gap(4).Children(func() {
-							in := styledInput(c, p, &a.NewBranchDraft, "feat/new-branch…")
+							in := styledInput(c, p, &a.NewBranchDraft, a.tl("feat/new-branch…", "feat/yeni-dal…"))
 							create := in.Submitted()
-							if primaryBtn(c, p, "Create").Clicked() {
+							if primaryBtn(c, p, a.tl("Create", "Oluştur")).Clicked() {
 								create = true
 							}
 							if create && strings.TrimSpace(a.NewBranchDraft) != "" {
 								if err := worktree.SwitchOrCreateBranch(ws, a.NewBranchDraft, true); err != nil {
-									c.Toast("Branch error: " + err.Error())
+									c.Toast(a.tl("Branch error: "+err.Error(), "Dal hatası: "+err.Error()))
 								} else {
 									a.NewBranchDraft = ""
 									a.BranchPopoverOpen = false
@@ -700,32 +706,32 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 									a.Engine.RefreshThreadDiff(tid)
 								}
 								if err != nil {
-									a.PendingToast = opName + " failed: " + err.Error()
+									a.PendingToast = a.tl(opName+" failed: "+err.Error(), opName+" başarısız: "+err.Error())
 								} else {
 									a.PendingToast = okMsg
 								}
 							})
 						}()
 					}
-					if toolbarPill(c, p, nil, "Stash", a.GitBusyOp == "Stash", false).Clicked() {
+					if toolbarPill(c, p, nil, a.tl("Stash", "Sakla"), a.GitBusyOp == "Stash", false).Clicked() {
 						runAsyncGit("Stash", a.tr("Stashed working tree", "已暂存当前工作区修改"), func() error {
 							return worktree.StashSave(ws, "kodo stash")
 						})
 					}
 					if len(st.Stashes) > 0 {
-						if toolbarPill(c, p, nil, "Pop", a.GitBusyOp == "Pop", false).Clicked() {
+						if toolbarPill(c, p, nil, a.tl("Pop", "Saklananı Al"), a.GitBusyOp == "Pop", false).Clicked() {
 							runAsyncGit("Pop", a.tr("Restored stashed changes", "已恢复暂存修改"), func() error {
 								return worktree.StashPop(ws)
 							})
 						}
 					}
-					if toolbarPill(c, p, nil, "Pull", a.GitBusyOp == "Pull", false).Clicked() {
+					if toolbarPill(c, p, nil, a.tl("Pull", "Çek"), a.GitBusyOp == "Pull", false).Clicked() {
 						runAsyncGit("Pull", a.tr("Pulled latest", "已拉取最新代码"), func() error {
 							_, err := worktree.GitPull(ws)
 							return err
 						})
 					}
-					if toolbarPill(c, p, nil, "Push", a.GitBusyOp == "Push", false).Clicked() {
+					if toolbarPill(c, p, nil, a.tl("Push", "Gönder"), a.GitBusyOp == "Push", false).Clicked() {
 						runAsyncGit("Push", a.tr("Pushed branch", "已推送分支"), func() error {
 							_, err := worktree.GitPush(ws)
 							return err
@@ -742,7 +748,7 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 				box.Children(func() {
 					ta := ui.TextAreaBase(c, &a.CommitMessageDraft).Grow(1).MinWidth(0).Lines(2, 5).
 						FontSize(12.5).LineHeight(1.45).TextColor(p.Foreground).
-						Placeholder("Commit message…").PlaceholderColor(p.Faint)
+						Placeholder(a.tl("Commit message…", "Commit mesajı…")).PlaceholderColor(p.Faint)
 					ta.OnTextKey(func(k ui.TextKey) bool {
 						if k.Key == ui.KeyEnter && (k.Mods&ui.Cmd) != 0 {
 							msg := strings.TrimSpace(k.Text())
@@ -751,7 +757,7 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 									_ = worktree.StageAll(ws)
 								}
 								if err := worktree.CommitStaged(ws, msg); err != nil {
-									a.PendingToast = "Commit failed: " + err.Error()
+									a.PendingToast = a.tl("Commit failed: "+err.Error(), "Commit başarısız: "+err.Error())
 								} else {
 									k.SetText("")
 									a.CommitMessageDraft = ""
@@ -759,7 +765,7 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 									if t != nil {
 										a.Engine.RefreshThreadDiff(t.ID)
 									}
-									a.PendingToast = "Committed changes"
+									a.PendingToast = a.tl("Committed changes", "Değişiklikler commitlendi")
 								}
 							}
 							return true
@@ -772,7 +778,7 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 							ui.Spinner(c).Size(12, 12)
 						})
 					} else {
-						aiBtn := iconBtn(c, p, IconSparkles, 13, false, "Generate commit message with AI")
+						aiBtn := iconBtn(c, p, IconSparkles, 13, false, a.tl("Generate commit message with AI", "AI ile commit mesajı oluştur"))
 						if aiBtn.Clicked() {
 							a.GeneratingCommitMsg = true
 							tid := ""
@@ -798,9 +804,9 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 					btnBg = p.Primary
 					btnFg = p.PrimaryText
 				}
-				commitLbl := "Commit"
+				commitLbl := a.tl("Commit", "Commit Et")
 				if len(st.Staged) == 0 && len(st.Unstaged) > 0 {
-					commitLbl = "Stage All & Commit"
+					commitLbl = a.tl("Stage All & Commit", "Tümünü Hazırla ve Commit Et")
 				}
 				commitBtn := ui.Row(c).FillWidth().Height(32).Radius(8).Background(btnBg).
 					AlignItems(ui.Center).Justify(ui.Center).Gap(6).Cursor(ui.CursorPointer)
@@ -813,14 +819,14 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 						_ = worktree.StageAll(ws)
 					}
 					if err := worktree.CommitStaged(ws, a.CommitMessageDraft); err != nil {
-						c.Toast("Commit failed: " + err.Error())
+						c.Toast(a.tl("Commit failed: "+err.Error(), "Commit başarısız: "+err.Error()))
 					} else {
 						a.CommitMessageDraft = ""
 						a.InvalidateGitDockCache()
 						if t != nil {
 							a.Engine.RefreshThreadDiff(t.ID)
 						}
-						c.Toast("Committed to " + st.Branch)
+						c.Toast(a.tl("Committed to "+st.Branch, st.Branch+" dalına commitlendi"))
 					}
 				}
 			})
@@ -869,7 +875,7 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 							}
 						})
 						if hovered && !isStaged {
-							if iconBtn(c, p, IconRollback, 11.5, false, "Discard file changes").Clicked() {
+							if iconBtn(c, p, IconRollback, 11.5, false, a.tl("Discard file changes", "Dosya değişikliklerini at")).Clicked() {
 								discardClicked = true
 								_ = worktree.DiscardFile(ws, item.Path)
 								a.InvalidateGitDockCache()
@@ -909,7 +915,7 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 									a.Engine.RefreshThreadDiff(t.ID)
 								}
 							}
-							ui.Textf(c, "Staged Changes (%d)", len(st.Staged)).FontSize(11.5).FontWeight(600).TextColor(p.MutedForeground)
+							ui.Text(c, a.tl(fmt.Sprintf("Staged Changes (%d)", len(st.Staged)), fmt.Sprintf("Hazırlanan Değişiklikler (%d)", len(st.Staged)))).FontSize(11.5).FontWeight(600).TextColor(p.MutedForeground)
 						})
 						for _, fc := range st.Staged {
 							renderGitFileRow(fc, true)
@@ -929,7 +935,7 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 								}
 							}
 						}
-						ui.Textf(c, "Changes (%d)", len(st.Unstaged)).FontSize(11.5).FontWeight(600).TextColor(p.MutedForeground)
+						ui.Text(c, a.tl(fmt.Sprintf("Changes (%d)", len(st.Unstaged)), fmt.Sprintf("Değişiklikler (%d)", len(st.Unstaged)))).FontSize(11.5).FontWeight(600).TextColor(p.MutedForeground)
 					})
 					for _, fc := range st.Unstaged {
 						renderGitFileRow(fc, false)
@@ -1045,7 +1051,7 @@ func (a *App) renderDockTerminalTab(c *ui.Context, p Palette, t *agent.Thread) {
 						if toolbarPill(c, p, IconSparkles, a.tr("Fix in Chat", "发送到对话修复"), false, false).Clicked() {
 							tail := activeTab.TailText(2000)
 							if tail != "" {
-								a.Engine.SubmitOrQueuePrompt(t.ID, "Diagnose and fix this terminal error:\n```\n"+tail+"\n```", nil, nil)
+								a.Engine.SubmitOrQueuePrompt(t.ID, a.tl("Diagnose and fix this terminal error:\n```\n"+tail+"\n```", "Bu terminal hatasını teşhis et ve düzelt:\n```\n"+tail+"\n```"), nil, nil)
 								c.Toast(a.tr("Sent terminal output to Kodo", "已将终端输出发送给 Kodo"))
 							}
 						}
@@ -1056,7 +1062,7 @@ func (a *App) renderDockTerminalTab(c *ui.Context, p Palette, t *agent.Thread) {
 		// Primary Engine: True 120fps Ghostty (libghostty-vt) Native GPU Terminal View!
 		if activeTab != nil && activeTab.Ghostty != nil {
 			activeTab.SyncTheme(p.Dark, a.Engine.Config.UI.CodeFont)
-			ghostty.View(c, activeTab.Ghostty).Label("Ghostty terminal").Grow(1).FillWidth().MinHeight(0).AutoFocus()
+			ghostty.View(c, activeTab.Ghostty).Label(a.tl("Ghostty terminal", "Ghostty terminali")).Grow(1).FillWidth().MinHeight(0).AutoFocus()
 			return
 		}
 
@@ -1088,7 +1094,7 @@ func (a *App) renderDockTerminalTab(c *ui.Context, p Palette, t *agent.Thread) {
 						ui.Box(c).Size(7, 14).Background(p.Foreground).Opacity(0.72).Shrink(0)
 					}
 					termIn = ui.TextInputBase(c, &a.TerminalInput).Grow(1).MinWidth(0).
-						Label("Terminal command input").
+						Label(a.tl("Terminal command input", "Terminal komut girişi")).
 						Font(monoFont).FontSize(11.5).TextColor(p.Foreground)
 					termIn.OnTextKey(func(k ui.TextKey) bool {
 						// Real Ctrl+C interrupt & Ctrl+L clear shortcuts!
@@ -1182,12 +1188,12 @@ func (a *App) renderDockPreviewTab(c *ui.Context, p Palette, t *agent.Thread) {
 				})
 				if a.PreviewMode == "artifact" && a.ArtifactCode != "" {
 					ui.Row(c).Gap(4).Children(func() {
-						if toolbarPill(c, p, IconCode, "Source", a.ArtifactSourceMode, false).Clicked() {
+						if toolbarPill(c, p, IconCode, a.tl("Source", "Kaynak"), a.ArtifactSourceMode, false).Clicked() {
 							a.ArtifactSourceMode = !a.ArtifactSourceMode
 						}
-						if toolbarPill(c, p, IconCopy, "Copy", false, false).Clicked() {
+						if toolbarPill(c, p, IconCopy, a.tl("Copy", "Kopyala"), false, false).Clicked() {
 							c.WriteClipboard(a.ArtifactCode)
-							c.Toast("Copied artifact source")
+							c.Toast(a.tl("Copied artifact source", "Çıktı kaynağı kopyalandı"))
 						}
 					})
 				}
@@ -1202,8 +1208,8 @@ func (a *App) renderDockPreviewTab(c *ui.Context, p Palette, t *agent.Thread) {
 			if a.ArtifactCode == "" {
 				ui.Column(c).Grow(1).FillWidth().AlignItems(ui.Center).Justify(ui.Center).Gap(6).Padding(24).Children(func() {
 					ui.Icon(c, IconPlay).Size(20, 20).TextColor(p.MutedForeground)
-					ui.Text(c, "No Live Artifact Open").FontSize(13.5).FontWeight(600).TextColor(p.Foreground)
-					ui.Text(c, "Click 'Preview' on any HTML, SVG, or Mermaid block in the conversation to render it side-by-side.").
+					ui.Text(c, a.tl("No Live Artifact Open", "Açık Canlı Çıktı Yok")).FontSize(13.5).FontWeight(600).TextColor(p.Foreground)
+					ui.Text(c, a.tl("Click 'Preview' on any HTML, SVG, or Mermaid block in the conversation to render it side-by-side.", "Sohbetteki herhangi bir HTML, SVG veya Mermaid bloğunda 'Önizleme' seçeneğine tıklayarak yan yana görüntüleyin.")).
 						FontSize(12).TextColor(p.MutedForeground).Wrap()
 				})
 				return
@@ -1235,13 +1241,13 @@ func (a *App) renderDockPreviewTab(c *ui.Context, p Palette, t *agent.Thread) {
 		ui.Row(c).FillWidth().Padding(6, 10).Background(p.Canvas).
 			BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 			AlignItems(ui.Center).Gap(4).Children(func() {
-				if iconBtn(c, p, IconArrowLeft, 12.5, false, "Back").Clicked() && wv != nil {
+				if iconBtn(c, p, IconArrowLeft, 12.5, false, a.tl("Back", "Geri")).Clicked() && wv != nil {
 					wv.Page().GoBack()
 				}
-				if iconBtn(c, p, IconArrowRight, 12.5, false, "Forward").Clicked() && wv != nil {
+				if iconBtn(c, p, IconArrowRight, 12.5, false, a.tl("Forward", "İleri")).Clicked() && wv != nil {
 					wv.Page().GoForward()
 				}
-				if iconBtn(c, p, IconRefresh, 12.5, false, "Reload").Clicked() && wv != nil {
+				if iconBtn(c, p, IconRefresh, 12.5, false, a.tl("Reload", "Yenile")).Clicked() && wv != nil {
 					wv.Page().Reload()
 				}
 				ui.Box(c).Grow(1).MinWidth(0).Children(func() {
@@ -1251,13 +1257,13 @@ func (a *App) renderDockPreviewTab(c *ui.Context, p Palette, t *agent.Thread) {
 					}
 				})
 				if t != nil {
-					if toolbarPill(c, p, IconCamera, "Send to Chat", false, false).Clicked() {
+					if toolbarPill(c, p, IconCamera, a.tl("Send to Chat", "Sohbete Gönder"), false, false).Clicked() {
 						if wv != nil {
 							if pPath, _, err := a.CaptureScreenshot(context.Background()); err == nil {
-								a.Engine.SubmitOrQueuePrompt(t.ID, "Inspect this live browser screenshot for any layout, alignment, spacing, or contrast issues.", nil, []agent.Attachment{{
+								a.Engine.SubmitOrQueuePrompt(t.ID, a.tl("Inspect this live browser screenshot for any layout, alignment, spacing, or contrast issues.", "Bu canlı tarayıcı ekran görüntüsünü düzen, hizalama, boşluk veya kontrast sorunları açısından incele."), nil, []agent.Attachment{{
 									Path: pPath, Name: filepath.Base(pPath), IsImage: true, Mime: "image/png",
 								}})
-								c.Toast("Sent browser screenshot to Kodo")
+								c.Toast(a.tl("Sent browser screenshot to Kodo", "Tarayıcı ekran görüntüsü Kodo'ya gönderildi"))
 							}
 						}
 					}
@@ -1269,8 +1275,8 @@ func (a *App) renderDockPreviewTab(c *ui.Context, p Palette, t *agent.Thread) {
 				ui.Box(c).Size(42, 42).Radius(10).Background(p.Card).Border(1, p.Border).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 					ui.Icon(c, IconGlobe).Size(20, 20).TextColor(p.MutedForeground)
 				})
-				ui.Text(c, "Controllable Localhost & Web Preview").FontSize(13.5).FontWeight(600).TextColor(p.Foreground)
-				ui.Text(c, "Enter a dev server URL above or ask Kodo to open & visually verify your UI via browser_open and browser_screenshot.").
+				ui.Text(c, a.tl("Controllable Localhost & Web Preview", "Kontrol Edilebilir Localhost ve Web Önizleme")).FontSize(13.5).FontWeight(600).TextColor(p.Foreground)
+				ui.Text(c, a.tl("Enter a dev server URL above or ask Kodo to open & visually verify your UI via browser_open and browser_screenshot.", "Yukarıya bir geliştirme sunucusu URL'si girin veya Kodo'dan browser_open ve browser_screenshot ile arayüzünüzü açıp görsel olarak doğrulamasını isteyin.")).
 					FontSize(12).TextColor(p.MutedForeground).Wrap()
 			})
 			return
@@ -1401,8 +1407,8 @@ func (a *App) renderDockMediaStudio(c *ui.Context, p Palette, t *agent.Thread) {
 						ui.Text(c, a.tr("Aspect & Size", "尺寸比例")).FontSize(11.5).FontWeight(500).TextColor(p.MutedForeground)
 						segmentedControl(c, p, []segmentOption{
 							{ID: "1024x1024", Label: "1:1 (1024)"},
-							{ID: "1536x1024", Label: "16:10 Wide"},
-							{ID: "1024x1536", Label: "10:16 Tall"},
+							{ID: "1536x1024", Label: a.tl("16:10 Wide", "16:10 Geniş")},
+							{ID: "1024x1536", Label: a.tl("10:16 Tall", "10:16 Uzun")},
 						}, a.MediaStudioSize, func(sz string) {
 							a.MediaStudioSize = sz
 						})
@@ -1463,9 +1469,9 @@ func (a *App) renderDockMediaStudio(c *ui.Context, p Palette, t *agent.Thread) {
 						}
 						if a.MediaStudioStatus != "" {
 							stCol := p.MutedForeground
-							if strings.HasPrefix(a.MediaStudioStatus, "Error:") {
+							if strings.HasPrefix(a.MediaStudioStatus, "Error:") || strings.HasPrefix(a.MediaStudioStatus, "Hata:") {
 								stCol = p.Destructive
-							} else if strings.HasPrefix(a.MediaStudioStatus, "Saved ") {
+							} else if strings.HasPrefix(a.MediaStudioStatus, "Saved ") || strings.HasPrefix(a.MediaStudioStatus, "Kaydedildi ") {
 								stCol = p.Success
 							}
 							ui.Text(c, a.MediaStudioStatus).Font(monoFont).FontSize(11).TextColor(stCol).MaxLines(1)
@@ -1503,8 +1509,11 @@ func (a *App) renderDockMediaStudio(c *ui.Context, p Palette, t *agent.Thread) {
 								if !slices.Contains(a.AttachedFiles, a.MediaStudioLastFile) {
 									a.AttachedFiles = append(a.AttachedFiles, a.MediaStudioLastFile)
 								}
-								a.ComposerText = fmt.Sprintf("Integrate the generated asset `%s` into our UI layout cleanly.", a.MediaStudioLastFile)
-								c.Toast(a.tr("Prepared prompt with "+a.MediaStudioLastFile, "已将生成素材带入对话输入框"))
+								a.ComposerText = a.tl(
+									fmt.Sprintf("Integrate the generated asset `%s` into our UI layout cleanly.", a.MediaStudioLastFile),
+									fmt.Sprintf("Üretilen `%s` varlığını arayüz düzenimize temiz bir şekilde entegre et.", a.MediaStudioLastFile),
+								)
+								c.Toast(a.tl("Prepared prompt with "+a.MediaStudioLastFile, "İstem sohbet kutusuna eklendi: "+a.MediaStudioLastFile))
 							}
 							if iconBtn(c, p, IconCopy, 12, false, a.tr("Copy path", "复制路径")).Clicked() {
 								c.WriteClipboard(a.MediaStudioLastFile)
@@ -1560,7 +1569,7 @@ func (a *App) runMediaStudioGeneration(ws string, t *agent.Thread) {
 			})
 			_, cleanRel, err = a.Engine.ExecuteGenerateVideoTool(context.Background(), ws, string(rawBytes), func(st string) {
 				a.DispatchUI(func() {
-					a.MediaStudioStatus = "Rendering (" + st + ")…"
+					a.MediaStudioStatus = a.tl("Rendering ("+st+")…", "Oluşturuluyor ("+st+")…")
 				})
 			})
 		} else {
@@ -1576,18 +1585,18 @@ func (a *App) runMediaStudioGeneration(ws string, t *agent.Thread) {
 		a.DispatchUI(func() {
 			a.MediaStudioBusy = false
 			if err != nil {
-				a.MediaStudioStatus = "Error: " + err.Error()
+				a.MediaStudioStatus = a.tl("Error: "+err.Error(), "Hata: "+err.Error())
 				return
 			}
 			if a.Media != nil {
 				a.Media.Invalidate(ws, cleanRel)
 			}
 			a.MediaStudioLastFile = cleanRel
-			a.MediaStudioStatus = "Saved " + cleanRel
+			a.MediaStudioStatus = a.tl("Saved "+cleanRel, "Kaydedildi "+cleanRel)
 			if tid != "" {
 				a.Engine.RefreshThreadDiff(tid)
 			}
-			a.PendingToast = "Generated " + cleanRel
+			a.PendingToast = a.tl("Generated "+cleanRel, "Oluşturuldu "+cleanRel)
 		})
 	}()
 }
@@ -1630,15 +1639,15 @@ func (a *App) renderDockSwarmTab(c *ui.Context, p Palette, t *agent.Thread) {
 			// 1. Live Delegated Sub-Agents in Current Session (actual sub-agent inspection!)
 			ui.Column(c).FillWidth().Gap(6).Children(func() {
 				ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Textf(c, "DELEGATED SUB-AGENTS (%d)", len(subAgents)).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
-					if toolbarPill(c, p, IconSettings, "Profiles", false, false).Clicked() {
+					ui.Text(c, a.tl(fmt.Sprintf("DELEGATED SUB-AGENTS (%d)", len(subAgents)), fmt.Sprintf("DEVREDİLEN ALT AJANLAR (%d)", len(subAgents)))).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
+					if toolbarPill(c, p, IconSettings, a.tl("Profiles", "Profiller"), false, false).Clicked() {
 						a.SettingsSection = "agents"
 						a.SettingsOpen = true
 					}
 				})
 				if len(subAgents) == 0 {
 					ui.Box(c).FillWidth().Padding(12).Radius(9).Background(p.Canvas).Border(1, p.Border).Children(func() {
-						ui.Text(c, "No sub-agents delegated in this session yet. Kodo spawns specialist sub-agents automatically on multi-file audits.").
+						ui.Text(c, a.tl("No sub-agents delegated in this session yet. Kodo spawns specialist sub-agents automatically on multi-file audits.", "Bu oturumda henüz alt ajan görevlendirilmedi. Kodo, çok dosyalı denetimlerde uzman alt ajanları otomatik başlatır.")).
 							FontSize(11.5).TextColor(p.MutedForeground).Wrap()
 					})
 				} else {
@@ -1651,11 +1660,11 @@ func (a *App) renderDockSwarmTab(c *ui.Context, p Palette, t *agent.Thread) {
 								ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(7).Children(func() {
 									ui.Box(c).Size(6, 6).Radius(3).Background(p.Success)
 									ui.Text(c, sa.Item.Target).FontSize(12.5).FontWeight(600).TextColor(p.Foreground).SingleLine()
-									ui.Textf(c, "Turn #%d", sa.TurnIdx).Font(monoFont).FontSize(10).TextColor(p.Faint)
+									ui.Text(c, a.tl(fmt.Sprintf("Turn #%d", sa.TurnIdx), fmt.Sprintf("Tur #%d", sa.TurnIdx))).Font(monoFont).FontSize(10).TextColor(p.Faint)
 								})
 								ui.Text(c, sa.Item.Meta).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).SingleLine()
 							})
-							summaryTxt := firstStr(sa.Item.Output, "Completed scoped verification and returned findings to parent agent.")
+							summaryTxt := firstStr(sa.Item.Output, a.tl("Completed scoped verification and returned findings to parent agent.", "Kapsamlı doğrulamayı tamamladı ve bulguları üst ajana döndürdü."))
 							if isExp {
 								ui.Box(c).FillWidth().Padding(7, 9).Radius(6).Background(p.Canvas).Children(func() {
 									ui.Text(c, summaryTxt).Font(monoFont).FontSize(10.5).TextColor(p.ForegroundSoft).Wrap().Selectable()
@@ -1674,9 +1683,9 @@ func (a *App) renderDockSwarmTab(c *ui.Context, p Palette, t *agent.Thread) {
 			// 2. Isolated Git Worktrees & Remote SSH Sessions (with SAFE Pre-Merge Guardrail!)
 			ui.Column(c).FillWidth().Gap(6).Children(func() {
 				ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Textf(c, "ISOLATED WORKTREES & SSH (%d)", len(isolatedThreads)).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
-					if toolbarPill(c, p, IconPlus, "New Worktree", false, false).Clicked() {
-						nt := a.Engine.NewThread("Parallel Worktree", true)
+					ui.Text(c, a.tl(fmt.Sprintf("ISOLATED WORKTREES & SSH (%d)", len(isolatedThreads)), fmt.Sprintf("İZOLE ÇALIŞMA AĞAÇLARI VE SSH (%d)", len(isolatedThreads)))).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
+					if toolbarPill(c, p, IconPlus, a.tl("New Worktree", "Yeni Çalışma Ağacı"), false, false).Clicked() {
+						nt := a.Engine.NewThread(a.tl("Parallel Worktree", "Paralel Çalışma Ağacı"), true)
 						a.NavigateToThread(nt.ID)
 					}
 				})
@@ -1721,19 +1730,19 @@ func (a *App) renderDockSwarmTab(c *ui.Context, p Palette, t *agent.Thread) {
 								// SAFE MERGE RULE: Never expose 1-click merge while session is still working or awaiting approval!
 								if item.IsolatedWorktree {
 									if isBusy {
-										stLbl := "Running…"
+										stLbl := a.tl("Running…", "Çalışıyor…")
 										if item.Status == agent.StatusApproval {
-											stLbl = "Awaiting approval"
+											stLbl = a.tl("Awaiting approval", "Onay bekleniyor")
 										}
 										ui.Text(c, stLbl).FontSize(10.5).TextColor(p.Faint).SingleLine()
 									} else if a.ConfirmMergeThreadID != item.ID {
-										if toolbarPill(c, p, IconGitBranch, "Merge → main", false, false).Clicked() {
+										if toolbarPill(c, p, IconGitBranch, a.tl("Merge → main", "Birleştir → main"), false, false).Clicked() {
 											a.ConfirmMergeThreadID = item.ID
 										}
 									}
 								}
 								if !isAct {
-									if toolbarPill(c, p, nil, "Open", false, false).Clicked() {
+									if toolbarPill(c, p, nil, a.tl("Open", "Aç"), false, false).Clicked() {
 										a.NavigateToThread(item.ID)
 									}
 								}
@@ -1744,15 +1753,15 @@ func (a *App) renderDockSwarmTab(c *ui.Context, p Palette, t *agent.Thread) {
 						if a.ConfirmMergeThreadID == item.ID && !isBusy {
 							ui.Row(c).FillWidth().Padding(6, 8).Radius(6).Background(p.Card).Border(1, p.BorderStrong).
 								Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Children(func() {
-									ui.Textf(c, "Squash-merge %s into base branch?", item.Branch).FontSize(11).TextColor(p.Foreground)
+									ui.Text(c, a.tl(fmt.Sprintf("Squash-merge %s into base branch?", item.Branch), fmt.Sprintf("Squash-merge ile %s temel dala birleştirilsin mi?", item.Branch))).FontSize(11).TextColor(p.Foreground)
 									ui.Row(c).Gap(4).Children(func() {
-										if ghostBtn(c, p, "Cancel").Clicked() {
+										if ghostBtn(c, p, a.tl("Cancel", "İptal")).Clicked() {
 											a.ConfirmMergeThreadID = ""
 										}
-										if primaryBtn(c, p, "Confirm").Clicked() {
+										if primaryBtn(c, p, a.tl("Confirm", "Onayla")).Clicked() {
 											a.ConfirmMergeThreadID = ""
 											a.Engine.MergeWorktree(item.ID)
-											c.Toast("Squash-merging " + item.Branch + "…")
+											c.Toast(a.tl("Squash-merging "+item.Branch+"…", item.Branch+" dalı squash-merge ile birleştiriliyor…"))
 										}
 									})
 								})
@@ -1765,10 +1774,10 @@ func (a *App) renderDockSwarmTab(c *ui.Context, p Palette, t *agent.Thread) {
 			if t != nil {
 				ui.Column(c).FillWidth().Gap(6).Children(func() {
 					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Textf(c, "PRE-TURN SNAPSHOTS (%d)", len(t.Checkpoints)).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
-						if toolbarPill(c, p, IconPlus, "Snapshot", false, false).Clicked() {
+						ui.Text(c, a.tl(fmt.Sprintf("PRE-TURN SNAPSHOTS (%d)", len(t.Checkpoints)), fmt.Sprintf("TUR ÖNCESİ ANLIK GÖRÜNTÜLER (%d)", len(t.Checkpoints)))).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
+						if toolbarPill(c, p, IconPlus, a.tl("Snapshot", "Anlık Görüntü"), false, false).Clicked() {
 							a.Engine.CreateManualCheckpoint(t.ID)
-							c.Toast("Saved workspace snapshot")
+							c.Toast(a.tl("Saved workspace snapshot", "Çalışma alanı anlık görüntüsü kaydedildi"))
 						}
 					})
 					for idx, cp := range t.Checkpoints {
@@ -1785,13 +1794,13 @@ func (a *App) renderDockSwarmTab(c *ui.Context, p Palette, t *agent.Thread) {
 									})
 									ui.Text(c, formatRelativeTime(snap.CreatedAt)).Font(monoFont).FontSize(10).TextColor(p.Faint)
 								})
-								if toolbarPill(c, p, IconRollback, "Restore", false, false).Clicked() {
+								if toolbarPill(c, p, IconRollback, a.tl("Restore", "Geri Yükle"), false, false).Clicked() {
 									if snap.TurnIndex >= 0 && snap.TurnIndex < len(t.Turns) {
 										a.RollbackTurnIdx = snap.TurnIndex
 										a.RollbackModalOpen = true
 									} else {
 										a.Engine.RollbackCheckpoint(t.ID, snap.ID)
-										c.Toast("Restored workspace files to " + snap.ID)
+										c.Toast(a.tl("Restored workspace files to "+snap.ID, "Çalışma alanı dosyaları "+snap.ID+" sürümüne geri yüklendi"))
 									}
 								}
 							})
