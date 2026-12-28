@@ -31,8 +31,8 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           RAW_VER="${GITHUB_REF_NAME#v}"
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ inputs.version }}" ]]; then
-            RAW_VER="${{ inputs.version }}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ github.event.inputs.version }}" ]]; then
+            RAW_VER="${{ github.event.inputs.version }}"
           fi
           chmod +x ./scripts/package-macos.sh
           mkdir -p release-assets
@@ -70,8 +70,8 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           RAW_VER="${GITHUB_REF_NAME#v}"
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ inputs.version }}" ]]; then
-            RAW_VER="${{ inputs.version }}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ github.event.inputs.version }}" ]]; then
+            RAW_VER="${{ github.event.inputs.version }}"
           fi
           mkdir -p release-assets
 
@@ -121,8 +121,8 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           RAW_VER="${GITHUB_REF_NAME#v}"
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ inputs.version }}" ]]; then
-            RAW_VER="${{ inputs.version }}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ github.event.inputs.version }}" ]]; then
+            RAW_VER="${{ github.event.inputs.version }}"
           fi
           mkdir -p release-assets
 
