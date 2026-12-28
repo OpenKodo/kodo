@@ -127,7 +127,7 @@ type UISettings struct {
 	ToolExpand  string  `json:"tool_expand"`           // auto | expanded | folded
 	SidebarMode string  `json:"sidebar_mode"`          // projects | simple | triage
 	DockWidth   float32 `json:"dock_width"`            // default 460
-	Language    string  `json:"language"`              // en | zh
+	Language    string  `json:"language"`              // en | zh | tr
 }
 
 type Config struct {

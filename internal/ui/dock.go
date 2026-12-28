@@ -57,7 +57,7 @@ func (a *App) renderWorkbenchDock(c *ui.Context, p Palette, t *agent.Thread) {
 		BorderWidth(0, 0, 0, 1).BorderColor(p.Border).Children(func() {
 
 			// Unified 44px Dock Header Bar: draggable + double-click zoomable compact icon tabs
-			ui.Row(c).FillWidth().Height(44).Padding(0, 10).Background(p.Canvas).
+			ui.Row(c).FillWidth().Height(44).Padding(0, 10+titleBarControlsRightInset()).Background(p.Canvas).
 				BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).DragWindow().Children(func() {
 

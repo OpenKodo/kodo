@@ -309,6 +309,50 @@ Principles:
 - Before claiming a fix works, verify with tests or builds via run_shell.
 - Never leak secrets or modify files outside the workspace.`
 
+// turkishSystemDirective is appended to the frozen prefix when the interface
+// language is Turkish, so the whole agent (and every sub-agent) answers in
+// natural, precise Turkish while keeping code, paths and commands verbatim.
+const turkishSystemDirective = `
+
+Turkish language policy (Türkçe dil politikası):
+- Always reply to the user in clear, natural Turkish unless the user explicitly asks for another language.
+- Keep code, identifiers, file paths, shell commands, commit hashes, API names, and error output verbatim in their original form; never translate or rename them.
+- On first mention of an English technical term, write the Turkish explanation and keep the original term in parentheses when useful (e.g. "bağlam (context)").
+- Write summaries, plans, explanations, questions, approvals, and progress notes in Turkish. Turkish suffixes attached to code symbols must use an apostrophe (e.g. "main.go'yu güncelle").
+- Use correct Turkish punctuation and diacritics (ç, ğ, ı, İ, ö, ş, ü). Do not mix English filler sentences into Turkish prose.`
+
+// systemPromptFor returns the frozen system prompt for the selected interface language.
+func (e *Engine) systemPrompt() string {
+	if e != nil && e.Config != nil && e.Config.UI.Language == "tr" {
+		return frozenSystemPrompt + turkishSystemDirective
+	}
+	return frozenSystemPrompt
+}
+
+// syncSystemPromptLocked keeps message[0] in sync with the active language
+// without rebuilding the rest of the conversation. Caller holds e.mu.
+func (e *Engine) syncSystemPromptLocked(t *Thread) {
+	if t == nil {
+		return
+	}
+	want := e.systemPrompt()
+	if len(t.Messages) == 0 {
+		t.Messages = []gateway.Message{{Role: "system", Content: want}}
+		return
+	}
+	if t.Messages[0].Role == "system" && t.Messages[0].Content != want {
+		t.Messages[0].Content = want
+	}
+}
+
+// subagentLanguageInstruction returns the extra language line for sub-agents.
+func (e *Engine) subagentLanguageInstruction() string {
+	if e != nil && e.Config != nil && e.Config.UI.Language == "tr" {
+		return " Yanıtını ve bulgularını Türkçe yaz; dosya yolları, satır numaraları, sembol adları ve komutları olduğu gibi koru."
+	}
+	return ""
+}
+
 func computeCacheKey(threadID string) string {
 	h := sha256.Sum256([]byte("kodo-v1:" + threadID + ":" + frozenSystemPrompt))
 	return "kodo_" + hex.EncodeToString(h[:8])
@@ -364,7 +408,7 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 				t.Status = StatusIdle
 			}
 			if len(t.Messages) == 0 {
-				t.Messages = []gateway.Message{{Role: "system", Content: frozenSystemPrompt}}
+				t.Messages = []gateway.Message{{Role: "system", Content: e.systemPrompt()}}
 			}
 			t.ChangedFiles, t.AddLines, t.DelLines = worktree.DiffSummary(t.Workspace)
 		}
@@ -395,7 +439,7 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 		ChangedFiles: files,
 		AddLines:     adds,
 		DelLines:     dels,
-		Messages:     []gateway.Message{{Role: "system", Content: frozenSystemPrompt}},
+		Messages:     []gateway.Message{{Role: "system", Content: e.systemPrompt()}},
 		readCache:    tools.NewReadCache(),
 	}
 	if cp, err := worktree.CreatePreTurnSnapshot(cfg.Workspace, "main", "Session baseline", 0, 1); err == nil {
@@ -725,7 +769,7 @@ func (e *Engine) NewThreadInWorkspace(title, workspaceDir string, isolateWorktre
 		ChangedFiles:     files,
 		AddLines:         adds,
 		DelLines:         dels,
-		Messages:         []gateway.Message{{Role: "system", Content: frozenSystemPrompt}},
+		Messages:         []gateway.Message{{Role: "system", Content: e.systemPrompt()}},
 		readCache:        tools.NewReadCache(),
 	}
 	if cp, err := worktree.CreatePreTurnSnapshot(ws, id, "Session baseline", 0, 1); err == nil {
@@ -768,7 +812,7 @@ func (e *Engine) NewSSHThread(title, sshHost, remoteDir string) *Thread {
 		CacheKey:    computeCacheKey(id),
 		ActiveModel: sshSpec.ID,
 		ActiveTier:  sshSpec.Name,
-		Messages:    []gateway.Message{{Role: "system", Content: frozenSystemPrompt}},
+		Messages:    []gateway.Message{{Role: "system", Content: e.systemPrompt()}},
 		readCache:   tools.NewReadCache(),
 	}
 	e.Threads = append([]*Thread{t}, e.Threads...)
@@ -1164,7 +1208,7 @@ func (e *Engine) ClearThread(threadID string) {
 			t.Turns = nil
 			t.Queue = nil
 			t.steerQueue = nil
-			t.Messages = []gateway.Message{{Role: "system", Content: frozenSystemPrompt}}
+			t.Messages = []gateway.Message{{Role: "system", Content: e.systemPrompt()}}
 			t.PendingApproval = nil
 			t.PendingQuestion = nil
 			t.Status = StatusIdle
@@ -1803,7 +1847,7 @@ func (e *Engine) OptimizeUserPrompt(rawPrompt string, done func(string, error)) 
 		out, err := gw.CompleteQuick(
 			ctx,
 			opts,
-			"Rewrite the user's software engineering prompt to be concise, unambiguous, and directly actionable for an autonomous coding agent. Preserve the user's language (Chinese or English) and exact file/symbol names. Output ONLY the improved prompt text with no quotes or preamble.",
+			"Rewrite the user's software engineering prompt to be concise, unambiguous, and directly actionable for an autonomous coding agent. Preserve the user's language (including Turkish and Chinese; never translate it to another language) and exact file/symbol names. Output ONLY the improved prompt text with no quotes or preamble.",
 			rawPrompt,
 		)
 		if done != nil {
@@ -2128,6 +2172,7 @@ func (e *Engine) SubmitPromptFull(threadID, prompt string, attachedFiles []strin
 	ws := t.Workspace
 	host := t.Host
 	turnIdx := len(t.Turns)
+	e.syncSystemPromptLocked(t)
 	preMsgCount := len(t.Messages)
 	e.mu.Unlock()
 
@@ -3018,7 +3063,7 @@ func (e *Engine) runSubagent(ctx context.Context, workspace string, rc *tools.Re
 	subOpts.ReasoningEffort = "off"
 
 	msgs := []gateway.Message{
-		{Role: "system", Content: fmt.Sprintf("You are Kodo Sub-Agent (%s). Inspect the workspace concisely using read-only tools and return exact file paths, line numbers, and findings in <=250 words.", a.Role)},
+		{Role: "system", Content: fmt.Sprintf("You are Kodo Sub-Agent (%s). Inspect the workspace concisely using read-only tools and return exact file paths, line numbers, and findings in <=250 words.%s", a.Role, e.subagentLanguageInstruction())},
 		{Role: "user", Content: a.Task},
 	}
 	roTools := tools.ReadOnlyDefinitions()

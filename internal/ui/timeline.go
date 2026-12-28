@@ -47,7 +47,11 @@ func (a *App) renderTopSessionStrip(c *ui.Context, p Palette, t *agent.Thread) {
 		bottomBorder = 0
 	}
 
-	ui.Row(c).FillWidth().Height(44).Padding(0, 12, 0, leftPad).
+	rightPad := float32(12)
+	if !a.DockOpen {
+		rightPad += titleBarControlsRightInset()
+	}
+	ui.Row(c).FillWidth().Height(44).Padding(0, rightPad, 0, leftPad).
 		BorderWidth(0, 0, bottomBorder, 0).BorderColor(p.Border).
 		Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(10).DragWindow().Children(func() {
 

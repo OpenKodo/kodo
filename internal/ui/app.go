@@ -731,6 +731,15 @@ func (a *App) syncLegacyFlags() {
 }
 
 // Render is invoked by mygo on every frame / state invalidation on the main thread.
+// titleBarControlsRightInset returns the room to leave at the top-right on
+// Linux, where a hidden title bar keeps the native window buttons over the view.
+func titleBarControlsRightInset() float32 {
+	if runtime.GOOS == "linux" {
+		return 132
+	}
+	return 0
+}
+
 func (a *App) Render(c *ui.Context) {
 	a.syncLegacyFlags()
 	p := a.palette()

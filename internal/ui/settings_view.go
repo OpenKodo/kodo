@@ -135,7 +135,7 @@ func (a *App) renderSettingsCenter(c *ui.Context, p Palette) {
 			rightCanvas = ui.Hex("#fafafb")
 		}
 		ui.Column(c).Grow(1).MinWidth(0).FillHeight().Background(rightCanvas).Children(func() {
-			ui.Row(c).FillWidth().Height(44).Padding(0, 28).Background(p.Background).
+			ui.Row(c).FillWidth().Height(44).Padding(0, 28+titleBarControlsRightInset(), 0, 28).Background(p.Background).
 				BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).DragWindow().Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
@@ -189,11 +189,12 @@ func (a *App) renderSettingsCenter(c *ui.Context, p Palette) {
 // 1. GENERAL & AUTONOMY ALLOWLIST
 func (a *App) renderSettingsGeneral(c *ui.Context, p Palette) {
 	cfg := a.Engine.Config
-	settingsGroup(c, p, a.tr("Interaction & Safety", "交互与执行安全"), "", func() {
+	a.settingsGroup(c, p, a.tr("Interaction & Safety", "交互与执行安全"), "", func() {
 		settingsRow(c, p, a.tr("Interface Language", "界面语言"), a.tr("Switches menus, workspace controls, and assistant hints live.", "实时切换导航菜单、输入框与工作台界面语言。"), false, func() {
 			segmentedControl(c, p, []segmentOption{
 				{ID: "en", Label: "English"},
 				{ID: "zh", Label: "简体中文"},
+				{ID: "tr", Label: "Türkçe"},
 			}, cfg.UI.Language, func(v string) {
 				cfg.UI.Language = v
 				a.Engine.SaveConfig()
@@ -219,7 +220,7 @@ func (a *App) renderSettingsGeneral(c *ui.Context, p Palette) {
 		})
 	})
 
-	settingsGroup(c, p, a.tr("Safe Command Allowlist", "安全命令白名单"), a.tr("Auto-approved command prefixes when running in Smart Auto mode.", "在 Smart Auto 模式下匹配以下前缀的终端命令将自动放行，无需手动审批。"), func() {
+	a.settingsGroup(c, p, a.tr("Safe Command Allowlist", "安全命令白名单"), a.tr("Auto-approved command prefixes when running in Smart Auto mode.", "在 Smart Auto 模式下匹配以下前缀的终端命令将自动放行，无需手动审批。"), func() {
 		divCol := p.Border
 		if !p.Dark {
 			divCol = ui.RGBA(15, 15, 22, 0.055)
@@ -774,7 +775,7 @@ func (a *App) renderSettingsProviders(c *ui.Context, p Palette) {
 func (a *App) renderSettingsRouter(c *ui.Context, p Palette) {
 	cfg := a.Engine.Config
 	archProv, archSpec, archRef := cfg.ResolveModelRef(cfg.ArchitectModelRef)
-	settingsGroup(c, p, "KV Prefix Cache & Architect / Executor Pairing", "Maximize sticky KV prefix hit rate while optionally pairing a frontier planner with a fast coding executor.", func() {
+	a.settingsGroup(c, p, "KV Prefix Cache & Architect / Executor Pairing", "Maximize sticky KV prefix hit rate while optionally pairing a frontier planner with a fast coding executor.", func() {
 		settingsRow(c, p, "Architect / Executor Dual-Model Pairing", "Use a frontier reasoning model on initial architecture/debug planning turns, then execute edits & tests on your active coding model.", false, func() {
 			if compactSwitch(c, p, &cfg.ArchitectMode) {
 				a.Engine.SaveConfig()
@@ -865,7 +866,7 @@ func (a *App) renderSettingsRouter(c *ui.Context, p Palette) {
 // 4. SUB-AGENTS ROSTER
 func (a *App) renderSettingsAgents(c *ui.Context, p Palette) {
 	cfg := a.Engine.Config
-	settingsGroup(c, p, "Parallel Sub-Agent Profiles", "Specialist read-only and verification sub-agents invoked via spawn_subagent.", func() {
+	a.settingsGroup(c, p, "Parallel Sub-Agent Profiles", "Specialist read-only and verification sub-agents invoked via spawn_subagent.", func() {
 		for idx, ag := range cfg.AgentProfiles {
 			ai := idx
 			prof := ag
@@ -882,7 +883,7 @@ func (a *App) renderSettingsAgents(c *ui.Context, p Palette) {
 		}
 	})
 
-	settingsGroup(c, p, "Create Custom Sub-Agent Profile", "", func() {
+	a.settingsGroup(c, p, "Create Custom Sub-Agent Profile", "", func() {
 		ui.Column(c).FillWidth().Padding(14, 16).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
 				ui.Box(c).Grow(1).MinWidth(0).Children(func() {
@@ -914,7 +915,7 @@ func (a *App) renderSettingsAgents(c *ui.Context, p Palette) {
 // 5. APPEARANCE & EYE-COMFORT TYPOGRAPHY
 func (a *App) renderSettingsAppearance(c *ui.Context, p Palette) {
 	cfg := a.Engine.Config
-	settingsGroup(c, p, a.tr("Appearance & Eye-Comfort Typography", "外观与护眼排版字体"), a.tr("Low-glare warm paper & obsidian surfaces paired with native Apple optical fonts.", "低眩光暖白纸感与深岩配色，搭配原生光学字重与中英双语混排优化。"), func() {
+	a.settingsGroup(c, p, a.tr("Appearance & Eye-Comfort Typography", "外观与护眼排版字体"), a.tr("Low-glare warm paper & obsidian surfaces paired with native Apple optical fonts.", "低眩光暖白纸感与深岩配色，搭配原生光学字重与中英双语混排优化。"), func() {
 		settingsRow(c, p, a.tr("Color Theme", "色彩主题"), a.tr("Warm Alabaster Paper (#FCFCFD) or Calibrated Obsidian Slate (#141519).", "护眼暖白纸感 (#FCFCFD) 或深邃岩灰暗色 (#141519)。"), false, func() {
 			cur := "light"
 			if a.Dark {
@@ -987,7 +988,7 @@ func (a *App) renderSettingsAppearance(c *ui.Context, p Palette) {
 		})
 	})
 
-	settingsGroup(c, p, "Streaming & Timeline Behavior", "", func() {
+	a.settingsGroup(c, p, "Streaming & Timeline Behavior", "", func() {
 		settingsRow(c, p, "Follow-Up While Generating", "Queue sends after current turn finishes; Live Steer injects at the very next tool step.", false, func() {
 			segmentedControl(c, p, []segmentOption{
 				{ID: "queue", Label: "Queue"},
@@ -1012,7 +1013,7 @@ func (a *App) renderSettingsAppearance(c *ui.Context, p Palette) {
 // 6. PROJECTS, WORKTREES & REMOTE SSH
 func (a *App) renderSettingsProjects(c *ui.Context, p Palette) {
 	cfg := a.Engine.Config
-	settingsGroup(c, p, "Workspaces & Git Worktrees", "", func() {
+	a.settingsGroup(c, p, "Workspaces & Git Worktrees", "", func() {
 		settingsRow(c, p, "Auto-Isolate New Sessions in Git Worktree", "Automatically spawn a dedicated kodo/<slug> branch worktree when creating new sessions.", false, func() {
 			if compactSwitch(c, p, &cfg.AutoWorktree) {
 				a.Engine.SaveConfig()
@@ -1035,7 +1036,7 @@ func (a *App) renderSettingsProjects(c *ui.Context, p Palette) {
 		})
 	})
 
-	settingsGroup(c, p, "Remote SSH Hosts (ControlMaster Multiplexed)", "Zero-daemon remote execution over persistent SSH sockets.", func() {
+	a.settingsGroup(c, p, "Remote SSH Hosts (ControlMaster Multiplexed)", "Zero-daemon remote execution over persistent SSH sockets.", func() {
 		ui.Column(c).FillWidth().Padding(14, 16).Gap(10).Children(func() {
 			for idx, h := range cfg.SSHHosts {
 				hi := idx
@@ -1104,7 +1105,7 @@ func (a *App) renderSettingsMCP(c *ui.Context, p Palette) {
 
 	if a.MCPSubTab == "presets" {
 		presets := mcp.BuiltinPresets()
-		settingsGroup(c, p, "MCP Registry Presets", "One-click install popular Model Context Protocol servers into ~/.kodo/mcp.json.", func() {
+		a.settingsGroup(c, p, "MCP Registry Presets", "One-click install popular Model Context Protocol servers into ~/.kodo/mcp.json.", func() {
 			for idx, pr := range presets {
 				preset := pr
 				isLast := idx == len(presets)-1
@@ -1151,7 +1152,7 @@ func (a *App) renderSettingsMCP(c *ui.Context, p Palette) {
 
 	statuses := a.Engine.MCP.Statuses()
 	globalCfgs := mcp.LoadGlobalConfigs()
-	settingsGroup(c, p, "Active & Configured MCP Servers", "Loaded from ~/.kodo/mcp.json and <workspace>/.mcp.json.", func() {
+	a.settingsGroup(c, p, "Active & Configured MCP Servers", "Loaded from ~/.kodo/mcp.json and <workspace>/.mcp.json.", func() {
 		if len(statuses) == 0 && len(globalCfgs) == 0 {
 			ui.Text(c, "No MCP servers configured yet. Install from 1-Click Presets or add a custom stdio server below.").
 				FontSize(12).TextColor(p.MutedForeground).Padding(16)
@@ -1253,7 +1254,7 @@ func (a *App) renderSettingsMCP(c *ui.Context, p Palette) {
 		}
 	})
 
-	settingsGroup(c, p, "Add Custom Stdio MCP Server", "Supports stdio commands, arguments, and KEY=VALUE environment credentials.", func() {
+	a.settingsGroup(c, p, "Add Custom Stdio MCP Server", "Supports stdio commands, arguments, and KEY=VALUE environment credentials.", func() {
 		ui.Column(c).FillWidth().Padding(14, 18).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
 				ui.Box(c).Width(170).Children(func() {
@@ -1316,7 +1317,7 @@ func (a *App) renderSettingsSkills(c *ui.Context, p Palette) {
 	})
 
 	if a.SkillsSubTab == "prompts" {
-		settingsGroup(c, p, "Reusable Slash Prompt Templates (/prompts:name)", "Type /prompts:<name> in the Composer to trigger reusable engineering workflows.", func() {
+		a.settingsGroup(c, p, "Reusable Slash Prompt Templates (/prompts:name)", "Type /prompts:<name> in the Composer to trigger reusable engineering workflows.", func() {
 			for idx, pr := range cfg.Prompts {
 				pi := idx
 				tmpl := pr
@@ -1328,7 +1329,7 @@ func (a *App) renderSettingsSkills(c *ui.Context, p Palette) {
 				})
 			}
 		})
-		settingsGroup(c, p, "Create Slash Prompt Template", "", func() {
+		a.settingsGroup(c, p, "Create Slash Prompt Template", "", func() {
 			ui.Column(c).FillWidth().Padding(14, 16).Gap(8).Children(func() {
 				ui.Row(c).FillWidth().Gap(8).Children(func() {
 					ui.Box(c).Width(180).Children(func() {
@@ -1351,7 +1352,7 @@ func (a *App) renderSettingsSkills(c *ui.Context, p Palette) {
 		return
 	}
 
-	settingsGroup(c, p, "Skill Discovery Directories", "Kodo loads lightweight SKILL.md frontmatter on startup and reads full guides on demand via read_skill.", func() {
+	a.settingsGroup(c, p, "Skill Discovery Directories", "Kodo loads lightweight SKILL.md frontmatter on startup and reads full guides on demand via read_skill.", func() {
 		settingsRow(c, p, "Workspace Skills (.agents/skills & skills/)", "Project-local skill instructions.", false, func() {
 			if compactSwitch(c, p, &cfg.SkillSources.ProjectDir) {
 				a.Engine.SaveConfig()
@@ -1380,7 +1381,7 @@ func (a *App) renderSettingsSkills(c *ui.Context, p Palette) {
 			filteredSkills = append(filteredSkills, sk)
 		}
 	}
-	settingsGroup(c, p, fmt.Sprintf("Discovered Skills (%d)", len(allSkills)), "Click any skill row to inspect its full SKILL.md specification.", func() {
+	a.settingsGroup(c, p, fmt.Sprintf("Discovered Skills (%d)", len(allSkills)), "Click any skill row to inspect its full SKILL.md specification.", func() {
 		ui.Row(c).FillWidth().Height(38).Padding(0, 16).
 			BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 			AlignItems(ui.Center).Gap(8).Children(func() {
@@ -1447,7 +1448,7 @@ func (a *App) renderSettingsSkills(c *ui.Context, p Palette) {
 // 9. LOCAL CROSS-SESSION MEMORY
 func (a *App) renderSettingsMemory(c *ui.Context, p Palette) {
 	cfg := a.Engine.Config
-	settingsGroup(c, p, "Memory Injection Policy", "Mirrored as human-readable Markdown at ~/.kodo/MEMORY.md.", func() {
+	a.settingsGroup(c, p, "Memory Injection Policy", "Mirrored as human-readable Markdown at ~/.kodo/MEMORY.md.", func() {
 		settingsRow(c, p, "Auto-Inject Relevant Memories on Turn 1", "Appends matching workspace & global memories to Turn 1 without mutating the frozen system prompt.", true, func() {
 			if compactSwitch(c, p, &cfg.MemoryAutoRetrieve) {
 				a.Engine.SaveConfig()
@@ -1456,7 +1457,7 @@ func (a *App) renderSettingsMemory(c *ui.Context, p Palette) {
 	})
 
 	entries := a.Engine.Memory.Search(a.MemorySearchQuery)
-	settingsGroup(c, p, fmt.Sprintf("Stored Memories (%d)", len(entries)), "", func() {
+	a.settingsGroup(c, p, fmt.Sprintf("Stored Memories (%d)", len(entries)), "", func() {
 		ui.Column(c).FillWidth().Padding(14, 16).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
 				ui.Box(c).Width(130).Children(func() {
@@ -1504,7 +1505,7 @@ func (a *App) renderSettingsUsage(c *ui.Context, p Palette) {
 		hitPct = totalCached * 100 / totalIn
 	}
 
-	settingsGroup(c, p, "KV Prefix Cache & ReadCache Efficiency", "Cumulative token efficiency across all local sessions.", func() {
+	a.settingsGroup(c, p, "KV Prefix Cache & ReadCache Efficiency", "Cumulative token efficiency across all local sessions.", func() {
 		settingsRow(c, p, "Total Input / KV Prefix Cached Tokens", fmt.Sprintf("%d%% overall KV cache hit rate", hitPct), false, func() {
 			ui.Textf(c, "%s / %s tok", formatIntCommas(totalIn), formatIntCommas(totalCached)).Font(monoFont).FontSize(12).FontWeight(600).TextColor(p.Success)
 		})
@@ -1570,7 +1571,7 @@ func (a *App) renderSettingsUsage(c *ui.Context, p Palette) {
 		{"⌘ [ / ⌘ ]", "Navigate Back / Forward Across Session History"},
 		{"1 / 2 / 3", "Quick-Resolve Active Approval or Clarifying Question Card"},
 	}
-	settingsGroup(c, p, "Keyboard Shortcuts", "", func() {
+	a.settingsGroup(c, p, "Keyboard Shortcuts", "", func() {
 		for idx, sc := range shortcuts {
 			bw := float32(1)
 			if idx == len(shortcuts)-1 {

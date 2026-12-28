@@ -483,7 +483,7 @@ func circularGauge(c *ui.Context, p Palette, ratio float32, ringColor ui.Color, 
 
 // settingsGroup renders a calm editorial Settings card on a soft canvas.
 // Section headers use quiet uppercase typography without repetitive subtitle clutter, while cards float cleanly.
-func settingsGroup(c *ui.Context, p Palette, title, subtitle string, rows func()) {
+func (a *App) settingsGroup(c *ui.Context, p Palette, title, subtitle string, rows func()) {
 	cardBorder := p.Border
 	if !p.Dark {
 		cardBorder = ui.RGBA(15, 15, 22, 0.07)
@@ -491,7 +491,7 @@ func settingsGroup(c *ui.Context, p Palette, title, subtitle string, rows func()
 	ui.Column(c).FillWidth().Gap(7).Children(func() {
 		if title != "" {
 			ui.Column(c).FillWidth().Padding(0, 4).Gap(2.5).Children(func() {
-				ui.Text(c, strings.ToUpper(title)).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground).SingleLine()
+				ui.Text(c, a.upper(title)).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground).SingleLine()
 				if subtitle != "" {
 					ui.Text(c, subtitle).FontSize(11.5).TextColor(p.Faint).Wrap()
 				}
