@@ -129,7 +129,7 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 	if t != nil && t.Workspace != "" {
 		ws = t.Workspace
 	}
-	entries := worktree.BuildExplorerEntries(ws, a.ExplorerCollapsed, a.ExplorerShowHidden, a.ExplorerFilter)
+	entries := a.cachedExplorerEntries(ws, t)
 
 	ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
 		// Compact IDE Explorer Toolbar (pure crisp icons — zero bulky text buttons!)
@@ -228,7 +228,7 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 		if a.ExplorerFullFile[a.SelectedExplorerFile] {
 			maxPreviewLines = 25000
 		}
-		content, totalLines, isBin, err := worktree.ReadPreviewFile(ws, a.SelectedExplorerFile, maxPreviewLines)
+		content, totalLines, isBin, err := a.cachedPreviewFile(ws, a.SelectedExplorerFile, maxPreviewLines, t)
 
 		renderReader := func() {
 			ui.Column(c).Fill().MinWidth(0).MinHeight(0).Children(func() {
@@ -965,7 +965,7 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 								}
 							}
 							if isOpen {
-								cDiffs := worktree.CommitDiff(ws, entry.Hash)
+								cDiffs := a.cachedCommitDiff(ws, entry.Hash)
 								ui.Column(c).FillWidth().Padding(6, 10).Radius(6).Background(p.Canvas).Gap(2).Children(func() {
 									for _, cdf := range cDiffs {
 										ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {

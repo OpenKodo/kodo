@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -48,6 +49,15 @@ func (rc *ReadCache) Invalidate(absPath string) {
 			delete(rc.entries, k)
 		}
 	}
+}
+
+func (rc *ReadCache) Clear() {
+	if rc == nil {
+		return
+	}
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	rc.entries = map[string]readEntry{}
 }
 
 // ExecResult includes deduplicated token savings and edit diff snippets for timeline rendering.
@@ -659,8 +669,12 @@ func execEditFile(root, rel, target, replacement string) (string, string, error)
 	if target == "" || !strings.Contains(src, target) {
 		return "", "", errors.New("target snippet not found in file")
 	}
+	mode := os.FileMode(0o644)
+	if info, statErr := os.Stat(p); statErr == nil {
+		mode = info.Mode().Perm()
+	}
 	updated := strings.Replace(src, target, replacement, 1)
-	if err := os.WriteFile(p, []byte(updated), 0o644); err != nil {
+	if err := os.WriteFile(p, []byte(updated), mode); err != nil {
 		return "", "", err
 	}
 	return fmt.Sprintf("edited %s successfully", rel), p, nil
@@ -703,13 +717,25 @@ func execReadSkill(root, name string) (string, error) {
 	return "", fmt.Errorf("skill %q not found", name)
 }
 
+// ShellCommand builds a platform-appropriate shell invocation (cmd.exe /C on Windows, /bin/sh -c on Unix).
+func ShellCommand(ctx context.Context, command string) *exec.Cmd {
+	if runtime.GOOS == "windows" {
+		comspec := os.Getenv("COMSPEC")
+		if strings.TrimSpace(comspec) == "" {
+			comspec = "cmd.exe"
+		}
+		return exec.CommandContext(ctx, comspec, "/C", command)
+	}
+	return exec.CommandContext(ctx, "/bin/sh", "-c", command)
+}
+
 func execShell(ctx context.Context, root, command string) (string, error) {
 	if strings.TrimSpace(command) == "" {
 		return "", errors.New("empty command")
 	}
 	tctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(tctx, "/bin/sh", "-c", command)
+	cmd := ShellCommand(tctx, command)
 	cmd.Dir = root
 	var buf bytes.Buffer
 	cmd.Stdout = &buf

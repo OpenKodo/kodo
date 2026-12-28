@@ -49,7 +49,7 @@ func Run(ctx context.Context, host, remoteDir, command string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	wrapped := fmt.Sprintf("cd %s && %s", shellQuote(remoteDir), command)
+	wrapped := fmt.Sprintf("cd %s && %s", shellQuoteDir(remoteDir), command)
 	args := append(baseArgs, wrapped)
 	cmd := exec.CommandContext(ctx, "ssh", args...)
 	var buf bytes.Buffer
@@ -111,7 +111,27 @@ func ExecuteTool(ctx context.Context, host, remoteDir, name string, args map[str
 		repl := str("replacement", "")
 		t64 := base64.StdEncoding.EncodeToString([]byte(target))
 		r64 := base64.StdEncoding.EncodeToString([]byte(repl))
-		py := fmt.Sprintf(`python3 -c 'import base64,sys; p=sys.argv[1]; t=base64.b64decode(sys.argv[2]).decode(); r=base64.b64decode(sys.argv[3]).decode(); s=open(p).read(); assert t in s, "target not found"; open(p,"w").write(s.replace(t,r,1)); print("edited",p)' %s %s %s`,
+		py := fmt.Sprintf(`python3 -c 'import base64, os, sys
+p = sys.argv[1]
+t = base64.b64decode(sys.argv[2]).decode()
+r = base64.b64decode(sys.argv[3]).decode()
+if not os.path.exists(p):
+    if t != "":
+        raise FileNotFoundError(p)
+    d = os.path.dirname(p)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    with open(p, "w") as f:
+        f.write(r)
+    print("created", p)
+else:
+    with open(p, "r") as f:
+        s = f.read()
+    if t == "" or t not in s:
+        raise ValueError("target not found")
+    with open(p, "w") as f:
+        f.write(s.replace(t, r, 1))
+    print("edited", p)' %s %s %s`,
 			shellQuote(rel), shellQuote(t64), shellQuote(r64))
 		return Run(ctx, host, remoteDir, py)
 	case "run_shell":
@@ -119,6 +139,17 @@ func ExecuteTool(ctx context.Context, host, remoteDir, name string, args map[str
 	default:
 		return "", fmt.Errorf("unsupported remote tool: %s", name)
 	}
+}
+
+func shellQuoteDir(dir string) string {
+	dir = strings.TrimSpace(dir)
+	if dir == "" || dir == "~" {
+		return `"$HOME"`
+	}
+	if strings.HasPrefix(dir, "~/") {
+		return `"$HOME"/` + shellQuote(strings.TrimPrefix(dir, "~/"))
+	}
+	return shellQuote(dir)
 }
 
 func shellQuote(s string) string {
