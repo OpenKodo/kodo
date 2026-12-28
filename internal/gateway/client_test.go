@@ -18,13 +18,13 @@ func TestOpenAIReasoningOmitsTemperatureAndSetsCacheKey(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := NewClient(srv.URL, srv.URL, "sk-test")
+	c := NewClient(srv.URL, srv.URL, "test-openai-key")
 	res, err := c.StreamChatWithOptions(context.Background(), ChatOptions{
 		ProviderID:        "openai",
 		ProviderName:      "OpenAI",
 		APIFormat:         "openai-chat",
 		BaseURL:           srv.URL,
-		APIKey:            "sk-test",
+		APIKey:            "test-openai-key",
 		Model:             "o3-mini",
 		CacheKey:          "kodo_cache_1",
 		ReasoningEffort:   "high",
@@ -60,13 +60,13 @@ func TestAnthropicPreservesThinkingSignatureAndToolCacheControl(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := NewClient(srv.URL, srv.URL, "sk-ant-test")
+	c := NewClient(srv.URL, srv.URL, "test-anthropic-key")
 	res, err := c.StreamChatWithOptions(context.Background(), ChatOptions{
 		ProviderID:        "anthropic",
 		ProviderName:      "Anthropic",
 		APIFormat:         "anthropic-messages",
 		BaseURL:           srv.URL,
-		APIKey:            "sk-ant-test",
+		APIKey:            "test-anthropic-key",
 		Model:             "claude-sonnet-4-6",
 		ReasoningEffort:   "medium",
 		SupportsReasoning: true,

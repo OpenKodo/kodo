@@ -840,25 +840,77 @@ func (a *App) renderSettingsRouter(c *ui.Context, p Palette) {
 				a.Engine.SaveConfig()
 			}
 		})
-		settingsRow(c, p, "Auto-Compaction Threshold", "Context window utilization percentage that triggers sliding-tail compaction.", true, func() {
+		settingsRow(c, p, "Auto-Compaction Threshold", "Context window utilization percentage (40%–98%) that triggers sliding-tail compaction.", true, func() {
+			if a.CompactThresholdSynced != cfg.AutoCompactThreshold {
+				a.CompactThresholdSynced = cfg.AutoCompactThreshold
+				a.CompactThresholdDraft = itoa(cfg.AutoCompactThreshold)
+			}
+			applyThreshold := func(val int) {
+				if val < 40 {
+					val = 40
+				} else if val > 98 {
+					val = 98
+				}
+				cfg.AutoCompactThreshold = val
+				a.CompactThresholdSynced = val
+				a.CompactThresholdDraft = itoa(val)
+				a.Engine.SaveConfig()
+			}
+			parseDraft := func(raw string) (int, bool) {
+				s := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(raw), "%"))
+				if s == "" {
+					return 0, false
+				}
+				n := 0
+				for _, r := range s {
+					if r < '0' || r > '9' {
+						return 0, false
+					}
+					n = n*10 + int(r-'0')
+					if n > 999 {
+						break
+					}
+				}
+				return n, true
+			}
+
 			cur := itoa(cfg.AutoCompactThreshold)
 			segmentedControl(c, p, []segmentOption{
+				{ID: "50", Label: "50%"},
 				{ID: "65", Label: "65%"},
-				{ID: "75", Label: "75%"},
 				{ID: "80", Label: "80%"},
 				{ID: "90", Label: "90%"},
 			}, cur, func(v string) {
-				switch v {
-				case "65":
-					cfg.AutoCompactThreshold = 65
-				case "75":
-					cfg.AutoCompactThreshold = 75
-				case "90":
-					cfg.AutoCompactThreshold = 90
-				default:
-					cfg.AutoCompactThreshold = 80
+				if n, ok := parseDraft(v); ok {
+					applyThreshold(n)
 				}
-				a.Engine.SaveConfig()
+			})
+
+			ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
+				if ghostBtn(c, p, "−").Clicked() {
+					applyThreshold(cfg.AutoCompactThreshold - 5)
+				}
+				ui.Row(c).Width(62).AlignItems(ui.Center).Gap(2).Children(func() {
+					var in ui.Element
+					ui.Box(c).Width(46).Children(func() {
+						in = styledInput(c, p, &a.CompactThresholdDraft, "80")
+					})
+					ui.Text(c, "%").Font(monoFont).FontFeatures("tnum").FontSize(11.5).TextColor(p.MutedForeground)
+					if in.Submitted() {
+						if n, ok := parseDraft(a.CompactThresholdDraft); ok {
+							applyThreshold(n)
+						} else {
+							a.CompactThresholdDraft = itoa(cfg.AutoCompactThreshold)
+						}
+					} else if n, ok := parseDraft(a.CompactThresholdDraft); ok && n >= 40 && n <= 98 && n != cfg.AutoCompactThreshold {
+						cfg.AutoCompactThreshold = n
+						a.CompactThresholdSynced = n
+						a.Engine.SaveConfig()
+					}
+				})
+				if ghostBtn(c, p, "+").Clicked() {
+					applyThreshold(cfg.AutoCompactThreshold + 5)
+				}
 			})
 		})
 	})

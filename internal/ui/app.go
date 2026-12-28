@@ -232,11 +232,13 @@ type App struct {
 	EditMCPEnv            string
 	ArchitectModelPopover bool
 	ExpandedSkillPath  string
-	SkillSearchQuery   string
-	MemoryModalOpen    bool
-	MemorySearchQuery  string
-	NewMemoryScope     string
-	NewMemoryText      string
+	SkillSearchQuery       string
+	MemoryModalOpen        bool
+	MemorySearchQuery      string
+	NewMemoryScope         string
+	NewMemoryText          string
+	CompactThresholdDraft  string
+	CompactThresholdSynced int
 
 	NewSessionOpen    bool
 	NewSessionSSH     bool

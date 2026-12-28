@@ -717,16 +717,21 @@ func execReadSkill(root, name string) (string, error) {
 	return "", fmt.Errorf("skill %q not found", name)
 }
 
-// ShellCommand builds a platform-appropriate shell invocation (cmd.exe /C on Windows, /bin/sh -c on Unix).
+// ShellCommand builds a platform-appropriate shell invocation (cmd.exe /C on Windows, /bin/sh -c on Unix)
+// isolated in its own process group so timeouts and cancellations reap all descendant processes.
 func ShellCommand(ctx context.Context, command string) *exec.Cmd {
+	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
 		comspec := os.Getenv("COMSPEC")
 		if strings.TrimSpace(comspec) == "" {
 			comspec = "cmd.exe"
 		}
-		return exec.CommandContext(ctx, comspec, "/C", command)
+		cmd = exec.CommandContext(ctx, comspec, "/C", command)
+	} else {
+		cmd = exec.CommandContext(ctx, "/bin/sh", "-c", command)
 	}
-	return exec.CommandContext(ctx, "/bin/sh", "-c", command)
+	configureProcessGroup(cmd)
+	return cmd
 }
 
 func execShell(ctx context.Context, root, command string) (string, error) {
@@ -737,9 +742,9 @@ func execShell(ctx context.Context, root, command string) (string, error) {
 	defer cancel()
 	cmd := ShellCommand(tctx, command)
 	cmd.Dir = root
-	var buf bytes.Buffer
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
+	buf := NewBoundedHeadTailBuffer(maxOutputBytes)
+	cmd.Stdout = buf
+	cmd.Stderr = buf
 	err := cmd.Run()
 	return buf.String(), err
 }

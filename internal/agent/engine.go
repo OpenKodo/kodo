@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -2067,9 +2066,9 @@ func (e *Engine) RunTerminalCommand(threadID, command string) {
 		defer cancel()
 		cmd := tools.ShellCommand(ctx, command)
 		cmd.Dir = ws
-		var buf bytes.Buffer
-		cmd.Stdout = &buf
-		cmd.Stderr = &buf
+		buf := tools.NewBoundedHeadTailBuffer(8192)
+		cmd.Stdout = buf
+		cmd.Stderr = buf
 		err := cmd.Run()
 		exitCode := 0
 		if err != nil {
@@ -2079,9 +2078,6 @@ func (e *Engine) RunTerminalCommand(threadID, command string) {
 			}
 		}
 		out := buf.String()
-		if len(out) > 8192 {
-			out = out[:4096] + "\n… [truncated] …\n" + out[len(out)-3072:]
-		}
 		e.mu.Lock()
 		if entryIdx < len(target.TerminalLog) {
 			target.TerminalLog[entryIdx].Output = strings.TrimSpace(out)

@@ -120,4 +120,26 @@ func TestRefinedCodeBlockHeaderAndPlatformShortcutsUI(t *testing.T) {
 	if !tt.HasText(kbdMod("K")) || !tt.HasText(kbdModAlt("B")) {
 		t.Fatalf("expected OS-native shortcuts %q and %q in Settings -> Tokens & Shortcuts", kbdMod("K"), kbdModAlt("B"))
 	}
+
+	// Custom Auto-Compaction Threshold (40%–98%) reflects arbitrary config values and supports stepping & presets
+	cfg.AutoCompactThreshold = 87
+	app.SettingsSection = "router"
+	tt.Frame()
+	if app.CompactThresholdDraft != "87" {
+		t.Fatalf("expected CompactThresholdDraft synced to custom config value 87, got %q", app.CompactThresholdDraft)
+	}
+	if err := tt.Click("+"); err != nil {
+		t.Fatalf("failed clicking '+' stepper on Auto-Compaction Threshold: %v", err)
+	}
+	tt.Frame()
+	if cfg.AutoCompactThreshold != 92 || app.CompactThresholdDraft != "92" {
+		t.Fatalf("expected threshold stepped to 92, got cfg=%d draft=%q", cfg.AutoCompactThreshold, app.CompactThresholdDraft)
+	}
+	if err := tt.Click("50%"); err != nil {
+		t.Fatalf("failed clicking '50%%' preset on Auto-Compaction Threshold: %v", err)
+	}
+	tt.Frame()
+	if cfg.AutoCompactThreshold != 50 || app.CompactThresholdDraft != "50" {
+		t.Fatalf("expected threshold updated to 50 via preset, got cfg=%d draft=%q", cfg.AutoCompactThreshold, app.CompactThresholdDraft)
+	}
 }

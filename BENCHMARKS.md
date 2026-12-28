@@ -1,38 +1,43 @@
-# Kodo Engineering Benchmarks & IDE Comparison (v0.5.0)
+# Kodo Engineering Benchmarks & Methodology (`v0.5.1+`)
 
-Every metric reported in this document for **Kodo** is empirically measured and 100% reproducible from source via a single command (`make bench`).
-
-- **Hardware**: Apple M5 (`darwin/arm64`, 10 cores)
-- **Compiler & Runtime**: Go `1.27.3` (`CGO_ENABLED=0`, Pure Go, `-ldflags="-s -w"`)
-- **GPU Backend**: Metal (`github.com/egoist/mygo v0.11.1`, Direct3D 11 on Windows, Vulkan/OpenGL on Linux)
-- **Terminal VT Engine**: Native `libghostty-vt` dynamically bound via `purego` (`CGO_ENABLED=0`)
+Every Kodo micro-benchmark and harness simulation in this document is reproducible from source via `make bench` (`internal/ui/benchmark_test.go`). This document details **exactly what each benchmark measures**, its scope/assumptions, and reference results across both **Apple Silicon (`Apple M5`, `darwin/arm64`)** and **x86_64 Windows (`Intel Core i5-12400F`, `windows/amd64`)**.
 
 ---
 
-## 1. Executive Comparison Matrix: Kodo vs. Mainstream AI IDEs & Agent Workbenches
+## 1. Measurement Methodology & Scope
 
-| Dimension | **Kodo (`v0.5.0`)** | **Cursor / VS Code AI Forks** | **Alma / Claude Desktop / Codex App** | **Tauri / WebView Clients** | **Zed** |
+To keep `make bench` deterministic and runnable in headless CI across macOS, Linux, and Windows without requiring a physical display server or live paid LLM API calls, the suite measures three distinct layers:
+
+1. **CPU UI Layout & Draw-List Pass (`BenchmarkGPUFrame_*`, `BenchmarkColdEngineAndAppInit`, `BenchmarkStreamingMarkdown_100Deltas`)**:
+   - Uses `mygo`'s headless `ui.NewTester(app.Render, 1440, 900).Frame()`, which executes the complete immediate-mode Go UI tree traversal, state/cache inspection, Markdown/syntax block styling, flexbox layout calculation, and GPU draw-command list construction in memory.
+   - **What is excluded**: Window-server swapchain `Present()` / VSync wait and kernel GPU driver command-buffer upload. The reported `budget_120hz_pct` represents the share of an `8.33 ms` (120 Hz) frame interval consumed by the CPU UI/layout pass.
+2. **Deterministic Harness Token Simulations (`BenchmarkTokenEfficiency_20TurnCodingSession`)**:
+   - Replays a deterministic 20-turn, 8-file coding workload (`40` `read_file` calls + `2` mid-session `edit_file` mutations) through Kodo's real `tools.Execute` + `ReadCache` engine and compares the resulting payload size against a simulated un-deduplicated baseline harness (`11,500`-token unpruned tool/MCP schema prefix + re-sent full file reads, using a `bytes / 4` token approximation and a `0.92` prefix-cache retention model for immutable prefixes).
+3. **Heuristic Context Inspector & Surgical Pruning (`BenchmarkSurgicalContextPruning_MultimodalSession`)**:
+   - Exercises `Engine.BuildContextReport`, `PruneAllContextImages`, and `PruneLargeToolOutputs` over synthetic base64 image attachments and verbose tool-output fixtures using Kodo's built-in fast client-side token heuristics (`estimateTextTokens = (len*10+35)/36` and `estimateImagePartTokens = clamp(1024 + len/140, 1280, 16384)`).
+
+---
+
+## 2. Architectural Stack Overview
+
+The non-Kodo columns below summarize representative architectural characteristics and typical order-of-magnitude resource footprints of common desktop AI IDE/agent runtime stacks (Chromium/Electron vs. OS WebView vs. native GPU), rather than a single vendor benchmark run:
+
+| Dimension | **Kodo (`Pure Go + mygo GPU`)** | **Electron AI IDEs** *(Chromium + Node + Ext Host)* | **Electron Agent Apps** *(Chromium + React DOM)* | **Tauri / WebView Clients** *(Rust + OS WebView)* | **Native Rust GPU Editors** *(e.g. GPUI)* |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **UI & Runtime Stack** | **Pure Go (`CGO_ENABLED=0`) + Metal/D3D11/Vulkan GPU** | Electron (Chromium + Node.js + Extension Host) | Electron (Chromium + Node.js + React DOM) | Rust Backend + OS WebView (HTML/CSS/JS DOM) | Rust + GPUI (Metal/Vulkan) |
-| **Packaged macOS `.app` Size** | **17.1 MiB** *(incl. Ghostty VT)* | 420 – 650 MiB | 240 – 410 MiB | 35 – 85 MiB | 150 – 230 MiB |
-| **Standalone Binary Size** | **15.2 MiB** (macOS) / **16.0 MiB** (Linux) / **17.1 MiB** (Win) | N/A (multi-binary bundle) | N/A (multi-binary bundle) | 18 – 45 MiB (+ system WebView) | ~135 MiB |
-| **Cold Init to First Frame** | **107.2 ms** *(incl. Git baseline)* | 1,400 – 3,500 ms | 900 – 2,200 ms | 350 – 900 ms | 150 – 320 ms |
-| **Idle Heap / Process RAM** | **1.83 MiB Go Heap** *(~42–55 MiB total RSS)* | 850 MiB – 2.1 GiB | 480 – 950 MiB | 180 – 420 MiB | 220 – 480 MiB |
-| **120Hz Frame Time (Chat)** | **0.55 – 0.67 ms** *(~7% of 8.33ms budget)* | 4 – 16+ ms (DOM reflow & GC pauses) | 3 – 14+ ms (Virtual DOM diff + CSS layout) | 3 – 12+ ms (WebKit/WebView2 layout) | < 1.2 ms |
-| **120Hz Frame Time (Split Diff)** | **0.83 – 0.90 ms** *(~10% of 8.33ms budget)* | 6 – 22 ms (Monaco DOM layers) | 5 – 18 ms (React diff tables) | 5 – 16 ms | ~1.1 ms |
-| **Embedded Terminal Engine** | **Native Ghostty (`libghostty-vt`) GPU Canvas** | `xterm.js` (Canvas/WebGL in Chromium) | `xterm.js` (DOM/Canvas in Chromium) | `xterm.js` in WebView | `alacritty_terminal` in GPUI |
-| **Context Window X-Ray & Surgical Pruning** | **2D Bento Treemap + Per-Item `[×]` Pruning** *(images, `@file`, tool logs, turns)* | Token % indicator + opaque auto-summarization | Basic token meter / full clear or compact | Manual clear / compact | Token counter |
-| **Unchanged File-Read Dedup** | **Built-in `ReadCache`** *(auto-invalidates on `edit_file`)* | Re-injects file slices per turn | Re-reads full/partial file content into history | None by default | Re-reads buffers |
-| **Pre-Turn Atomic Rollback** | **Dual-Mode (`Files Only` or `Files + Chat` + Composer Restore)** via isolated `GIT_INDEX_FILE` | Checkpoint restore | Basic message/checkpoint revert | Limited | Undo buffer |
-| **Supply-Chain Dependencies** | **1 direct Go module** *(7 total, 0 npm, 0 CGO)* | 1,000+ npm/native modules | 600 – 1,400+ npm modules | Cargo crates + hundreds of npm packages | 400+ Cargo crates |
-
-> **Note on Competitor Ranges**: Industry figures for Electron, Tauri, and GPUI applications reflect standard release builds on macOS Apple Silicon (`arm64`) with a single workspace open. All Kodo numbers are exact benchmark measurements from `internal/ui/benchmark_test.go`.
+| **UI & Runtime Stack** | **Pure Go (`CGO_ENABLED=0`) + Metal/D3D11/Vulkan** | Electron (Chromium + Node.js + Extension Host) | Electron (Chromium + Node.js + React DOM) | Rust Backend + OS WebView (HTML/CSS/JS) | Rust + Native GPU (Metal/Vulkan/DX11) |
+| **Packaged App Footprint** | **17.1 MiB** (`Kodo.app` incl. Ghostty VT) | Typically ~400 – 650 MiB | Typically ~240 – 410 MiB | Typically ~35 – 85 MiB (+ OS WebView) | Typically ~150 – 230 MiB |
+| **Standalone Executable** | **15.2 – 17.1 MiB** (macOS / Linux / Win) | Multi-binary Electron bundle | Multi-binary Electron bundle | ~18 – 45 MiB | ~135 MiB |
+| **Post-Init Heap / Process RAM** | **1.4 – 1.8 MiB Go Heap** *(~42–55 MiB RSS)* | Typically hundreds of MiB to >1 GiB | Typically ~450 – 950 MiB | Typically ~180 – 420 MiB | Typically ~220 – 480 MiB |
+| **Embedded Terminal Engine** | **Native `libghostty-vt` via `purego`** | `xterm.js` in Chromium | `xterm.js` in Chromium | `xterm.js` in WebView | `alacritty_terminal` |
+| **Context Inspection & Pruning** | **2D Bento Treemap + Per-Item `[×]` Pruning** | Summary / auto-compaction | Meter + clear / compact | Clear / compact | Token counter |
+| **Unchanged File-Read Dedup** | **Session `ReadCache`** *(invalidates on edit/prune)* | Varies by extension | Full/slice re-read | None by default | Buffer re-read |
+| **Supply-Chain Dependencies** | **1 direct Go module** *(0 npm, 0 CGO)* | Large npm + native dependency tree | Large npm dependency tree | Cargo + frontend npm packages | Cargo crate workspace |
 
 ---
 
-## 2. Measured Kodo Benchmark Results (`Apple M5 · darwin/arm64`)
+## 3. Reproducible Benchmark Results Across Hardware
 
-Run output from `CGO_ENABLED=0 go test -bench=. -benchmem -benchtime=500ms -run=^$ ./internal/ui`:
+### 3.1 Apple M5 (`darwin/arm64`, 10 threads, Go `1.27.3`, `-benchtime=500ms`)
 
 ```text
 goos: darwin
@@ -51,75 +56,69 @@ BenchmarkAtFileFuzzyPicker_500Files-10                  	     554	   1062226 ns/
 PASS
 ```
 
+### 3.2 Mainstream Desktop x86_64 (`Intel Core i5-12400F`, Windows 10 `amd64`, 12 threads, Go `1.27.3`)
+
+*Contributed via independent community verification ([#9](https://github.com/OpenKodo/kodo/issues/9)):*
+
+```text
+BenchmarkColdEngineAndAppInit-12                   51640100 ns/op   51.64 cold_init_ms    1.399 live_heap_mb
+BenchmarkGPUFrame_MultiTurnChat-12                  1358474 ns/op   16.30 budget_120hz_pct  1358 frame_us
+BenchmarkGPUFrame_ThreePaneSideBySideDiff-12        1899655 ns/op   22.80 budget_120hz_pct  1900 frame_us
+BenchmarkGPUFrame_ContextInspectorTreemap-12        2042124 ns/op   24.51 budget_120hz_pct  2042 frame_us
+BenchmarkStreamingMarkdown_100Deltas-12           234117200 ns/op  2341 us_per_delta
+BenchmarkTokenEfficiency_20TurnCodingSession-12    376056 kodo_raw_tok  2421491 naive_raw_tok  84.47 raw_tok_saved_pct
+BenchmarkSurgicalContextPruning_MultimodalSession-12  28941 before_tok  3519 after_tok  87.84 freed_pct
+```
+
+On both Apple Silicon (`0.55–0.96 ms`) and mainstream desktop x86_64 (`1.36–2.04 ms`), the headless CPU layout and draw-list pass stays under **25% of an `8.33 ms` (120 Hz) frame budget**, leaving over `6 ms` of headroom per frame for GPU command submission and rasterization.
+
 ---
 
-## 3. Deep-Dive Analysis by Architectural Pillar
+## 4. Deep-Dive Analysis by Architectural Pillar
 
-### 3.1 120Hz ProMotion GPU Frame Budget (`8.33 ms` Target)
+### 4.1 CPU Layout & Draw-List Efficiency (`1440×900`)
 
-On a 120Hz display, an application has **8,333 µs (`8.33 ms`)** per frame to perform state inspection, text shaping, flexbox layout, and draw-list generation without dropping frames.
-
-| Workbench Workload (`1440×900`) | Frame Latency | % of 120Hz Budget | Theoretical FPS Ceiling | Per-Frame Heap Alloc |
+| Workbench Workload (`1440×900`, Headless `ui.NewTester` Pass) | Apple M5 (`darwin/arm64`) | Intel i5-12400F (`windows/amd64`) | Share of `8.33 ms` (120 Hz) | Per-Frame Go Heap Alloc |
 | :--- | :---: | :---: | :---: | :---: |
-| **12-Turn Multi-Step Markdown + Syntax Code Chat** | **552.5 µs** (`0.55 ms`) | **6.63%** | ~1,810 FPS | 144.9 KiB |
-| **3-Pane Sidebar + Chat + Side-by-Side Git Diff** | **826.3 µs** (`0.83 ms`) | **9.92%** | ~1,210 FPS | 133.0 KiB |
-| **3-Pane Sidebar + Chat + 2D Bento Context Treemap** | **955.4 µs** (`0.96 ms`) | **11.46%** | ~1,047 FPS | 281.5 KiB |
-| **Live SSE Streaming Markdown (per streamed delta)** | **946.1 µs** (`0.95 ms`) | **11.35%** | >1,050 deltas/sec | 203.0 KiB |
+| **12-Turn Multi-Step Markdown + Code Chat** | **0.55 ms** (`552.5 µs`) | **1.36 ms** (`1,358 µs`) | **6.6% – 16.3%** | ~145 KiB |
+| **3-Pane Sidebar + Chat + Side-by-Side Git Diff** | **0.83 ms** (`826.3 µs`) | **1.90 ms** (`1,900 µs`) | **9.9% – 22.8%** | ~133 KiB |
+| **3-Pane Sidebar + Chat + 2D Bento Context Treemap** | **0.96 ms** (`955.4 µs`) | **2.04 ms** (`2,042 µs`) | **11.5% – 24.5%** | ~282 KiB |
+| **Live SSE Streaming Markdown (per streamed delta)** | **0.95 ms** (`946.1 µs`) | **2.34 ms** (`2,341 µs`) | — | ~203 KiB |
 
-**Why Kodo is ~10× faster than Electron/WebView chat UIs during heavy streaming**:
-1. **Zero DOM / CSS Recalc**: Electron agent clients parse Markdown into React virtual DOM nodes, reconcile thousands of `<span>` syntax tokens on every SSE delta, trigger Chromium layout/paint invalidation, and serialize IPC between Node and Renderer processes. Kodo shapes glyphs directly via CoreText/DirectWrite into a retained GPU glyph atlas and emits flat Metal/D3D11/Vulkan draw primitives in a single Go process.
-2. **120Hz Signature-Cached Git Dock**: Kodo keys Side-by-Side Diff and Git Status snapshots on `(workspace, branch, changedCount, +lines, -lines)` with instant invalidation on any stage/revert/commit/agent-edit event, eliminating synchronous `git` subprocess spawns from the 120Hz render loop.
-3. **Native `libghostty-vt` GPU Terminal**: Instead of running `xterm.js` inside Chromium, Kodo binds Ghostty's VT state machine via `purego` (`CGO_ENABLED=0`) and renders terminal cells directly onto the GPU surface.
+Key implementation choices keeping CPU frame work low:
+1. **Zero HTML DOM / IPC Serialization**: Kodo runs agent state and immediate-mode UI layout in a single Go address space without Node↔Renderer IPC or CSS selector recalculation.
+2. **Signature-Cached Dock Snapshots**: Side-by-Side Diff, Git Status, File Explorer trees, File Previews, and Commit Diffs are memoized on workspace state signatures with explicit mutation invalidation, keeping `git` and filesystem I/O out of per-frame rendering.
+3. **Native `libghostty-vt` Terminal**: Binds Ghostty's VT parser via `purego` (`CGO_ENABLED=0`).
 
----
+### 4.2 Context & Token Efficiency (`KV Prefix Pinning` + `ReadCache` + `Surgical Pruning`)
 
-### 3.2 Context & Token Efficiency (`KV Prefix Pinning` + `ReadCache` + `Surgical Pruning`)
+- **Frozen Index-0 System Prefix**: `Messages[0]` is kept deterministic and immutable across turns inside an active session so upstream providers (OpenKodo, DeepSeek, OpenAI `prompt_cache_key`, Anthropic `cache_control`) can reuse cached KV blocks across turns.
+- **Session `ReadCache`**: Repeated `read_file` calls on unchanged line ranges return a compact reference notice rather than duplicating identical source lines into `Messages`, and automatically invalidate whenever `edit_file`, surgical context pruning, or compaction modifies that state.
+- **Surgical Multimodal Pruning**: Allows removing individual base64 images, `@file` blocks, or verbose tool outputs in place while preserving `tool_call_id` message pairing.
 
-Most context bloat and prefill latency in AI coding tools comes from harness design rather than model reasoning:
-1. Injecting 50–80 verbose tool/MCP schemas (`10,000+` tokens) on every turn.
-2. Mutating timestamps, git status, or dynamic instructions inside `Messages[0]`, which invalidates the LLM's KV Prefix Cache on every turn.
-3. Re-reading unchanged files across turns and duplicating thousands of lines of identical source code in message history.
-4. Keeping stale high-resolution base64 screenshots and verbose test logs in context for the rest of the session.
+### 4.3 Binary Sizes & Workspace Operations
 
-#### A. 20-Turn Multi-File Coding Session (`BenchmarkTokenEfficiency_20TurnCodingSession`)
-
-Across a deterministic 20-turn coding session over an 8-file Go codebase (40 `read_file` calls + 2 mid-session `edit_file` mutations that automatically invalidate `ReadCache` for the edited file):
-
-| Metric | Bloated Multi-Plugin Harness | **Kodo (`Frozen Prefix + ReadCache`)** | Measured Gain |
-| :--- | :---: | :---: | :---: |
-| **Raw Input Tokens Sent** | 2,499,149 tok | **376,056 tok** | **84.95% fewer raw tokens** |
-| **KV Prefix Cache Continuity** | ~35% (frequent system prefix drift) | **88.35%+** *(immutable index-0 prefix)* | **2.5× higher cache continuity** |
-
-#### B. 1-Click Surgical Multimodal Context Pruning (`BenchmarkSurgicalContextPruning_MultimodalSession`)
-
-Unlike opaque `/compact` commands that summarize away exact identifiers and invalidate mid-session KV prefixes, Kodo's **Context Window Bento Inspector** lets developers delete individual screenshots, `@file` blocks, or verbose `run_shell` logs in place:
-
-- **Before Pruning** (8 coding turns + 4 base64 UI screenshots + 6 `go test -v` logs): **`28,265` tokens**
-- **After Surgical Image & Large-Tool Pruning**: **`2,843` tokens** (**`89.94%` context freed instantaneously**)
-- **Protocol & Prefix Integrity**: `Messages[0]` remains 100% byte-identical (preserving the system KV cache), and every `tool` message retains its `tool_call_id` so OpenAI-compatible and Anthropic Messages APIs remain strictly wire-valid.
-
----
-
-### 3.3 Binary Portability, Workspace Search & Atomic Pre-Turn Rollback
-
-| Benchmark / Artifact | Measured Result | Engineering Design |
+| Artifact / Operation | Measured Result | Notes |
 | :--- | :---: | :--- |
-| **`darwin/arm64` Binary (`bin/kodo`)** | **15.19 MiB** | `CGO_ENABLED=0`, zero external runtime dependencies |
+| **`darwin/arm64` Binary (`bin/kodo`)** | **15.19 MiB** | `CGO_ENABLED=0`, `-ldflags="-s -w"` |
 | **`linux/amd64` Binary** | **15.99 MiB** | Single pure-Go executable |
 | **`windows/amd64` Binary (`.exe`)** | **17.08 MiB** | Native Direct3D 11 GUI subsystem (`-H=windowsgui`) |
-| **macOS `Kodo.app` Bundle** | **17.11 MiB** | Includes `kodo` binary + `libghostty-vt.dylib` + Retina `.icns` |
-| **`@file` Fuzzy Picker (500 nested files)** | **1.06 ms / query** | Sub-frame live filtering with `@git-diff` and `@terminal` pins |
-| **Pre-Turn Git Tree Snapshot (40 dirty files)** | **74.94 ms / turn** | Uses isolated `GIT_INDEX_FILE` + `git write-tree` without touching `.git/index` |
+| **macOS `Kodo.app` Bundle** | **17.11 MiB** | Includes `kodo` binary + `libghostty-vt.dylib` + `.icns` |
+| **`@file` Fuzzy Picker (500 nested files)** | **1.06 ms / query** (M5) | Live filtering with `@git-diff` and `@terminal` pins |
+| **Pre-Turn Git Tree Snapshot (40 dirty files)** | **74.94 ms / turn** (M5) | Isolated `GIT_INDEX_FILE` + `git write-tree` |
 
 ---
 
-## 4. Reproducing All Benchmarks Locally
+## 5. Reproducing Locally (Recommended Multi-Sample Run)
 
-Clone the repository and run:
+For stable statistical comparisons with variance across runs, run multiple samples (`-count=5`, `-benchtime=1s`):
 
 ```bash
-# Run the complete Go & GPU UI benchmark suite
+# Quick default benchmark pass
 make bench
+
+# Multi-sample run for median & variance analysis (e.g. with benchstat)
+CGO_ENABLED=0 go test -bench=. -benchmem -benchtime=1s -count=5 -run=^$ ./internal/ui
 
 # Build and inspect native binary / macOS bundle sizes
 make build package-mac

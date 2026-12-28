@@ -7,9 +7,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8.svg)](go.mod)
 
-**Kodo** is OpenKodo's open-source desktop AI Agent IDE. Instead of shipping a 500 MB Chromium + Node.js Electron wrapper, Kodo compiles to a **~15 MiB native executable** (`17.1 MiB` complete macOS `Kodo.app` bundle including Ghostty's VT engine), boots to its first GPU frame in **~107 ms**, idles at **~1.8 MiB Go heap**, and renders complex 3-pane coding, Side-by-Side Git Diff, and 2D Context Treemap layouts in **0.55–0.96 ms per frame** (under 12% of a 120Hz ProMotion frame budget).
+**Kodo** is OpenKodo's open-source desktop AI Agent IDE. Instead of shipping a 500 MB Chromium + Node.js Electron wrapper, Kodo compiles to a **~15 MiB native executable** (`17.1 MiB` complete macOS `Kodo.app` bundle including Ghostty's VT engine), initializes its engine and first UI frame in **~52–107 ms**, idles at **~1.4–1.8 MiB Go heap**, and completes full `1440×900` 3-pane UI layout & draw-list passes in **0.55–0.96 ms on Apple M5** (`1.36–2.04 ms` on desktop Intel i5-12400F — well inside an `8.33 ms` 120Hz frame budget).
 
-> **Full Empirical Benchmark Report**: See [**BENCHMARKS.md**](BENCHMARKS.md) for reproducible head-to-head measurements against Electron AI IDEs, Electron Desktop Agent Workbenches, Tauri/WebView clients, and Rust GPUI editors.
+> **Benchmark Methodology & Reproducibility**: See [**BENCHMARKS.md**](BENCHMARKS.md) for full methodology notes (headless `mygo` CPU layout/draw-list pass vs. GPU presentation, simulated multi-turn session assumptions, and multi-platform Apple Silicon + x86_64 Windows reference runs).
 
 ---
 
@@ -19,17 +19,19 @@ Prebuilt binaries for **macOS** (Apple Silicon & Intel `.dmg` / `.zip`), **Linux
 
 ---
 
-## Benchmark Highlights (`Apple M5 · darwin/arm64 · CGO_ENABLED=0`)
+## Benchmark Highlights (`make bench` · `CGO_ENABLED=0`)
 
-| Metric | Kodo (`v0.5.0`) | Typical Electron AI IDE / Agent App | Advantage |
-| :--- | :---: | :---: | :---: |
-| **Packaged macOS `.app` Bundle** | **17.1 MiB** | 240 – 650 MiB | **14× – 38× smaller** |
-| **Cold Init to First `1440×900` GPU Frame** | **107.2 ms** | 900 – 3,500 ms | **8× – 32× faster** |
-| **Live Go Heap (Post-Init)** | **1.83 MiB** *(~45 MiB RSS)* | 480 MiB – 2.1 GiB | **10× – 35× less RAM** |
-| **120Hz Frame Time (12-Turn Chat)** | **0.55 ms** *(6.6% budget)* | 4 – 16+ ms | **Locked 120fps** |
-| **120Hz Frame Time (3-Pane Split Diff)** | **0.83 ms** *(9.9% budget)* | 6 – 22 ms | **Locked 120fps** |
-| **20-Turn Session Raw Input Tokens** | **376K tok (`ReadCache` + Frozen Prefix)** | ~2.5M tok (repeated reads + bloated schemas) | **85.0% fewer raw tokens** |
-| **Multimodal Context Surgical Prune** | **28.3K → 2.8K tok (-89.9%)** | Opaque full-history compaction | **Zero system-prefix cache loss** |
+| Metric | Kodo (`Apple M5` / `i5-12400F`) | Typical Electron AI IDE / Agent Stack* | Notes |
+| :--- | :---: | :---: | :--- |
+| **Packaged macOS `.app` Bundle** | **17.1 MiB** | ~240 – 650 MiB | Single Go binary + `libghostty-vt` |
+| **Cold Engine + First UI Pass (`1440×900`)** | **107.2 ms** (M5) / **51.6 ms** (i5) | ~900 – 3,500 ms | Measured via `BenchmarkColdEngineAndAppInit` |
+| **Live Go Heap (Post-Init)** | **1.83 MiB** (M5) / **1.40 MiB** (i5) | ~480 MiB – 2.1 GiB RSS | Excludes OS GPU driver/window surfaces (~40 MiB RSS) |
+| **UI Layout & Draw-List Pass (12-Turn Chat)** | **0.55 ms** (M5) / **1.36 ms** (i5) | ~4 – 16+ ms DOM/layout | Headless CPU pass (`ui.NewTester`, `8.33 ms` = 120Hz) |
+| **UI Layout & Draw-List Pass (3-Pane Split Diff)** | **0.83 ms** (M5) / **1.90 ms** (i5) | ~6 – 22 ms DOM/layout | Signature-cached Git diff (`cachedSideBySideDiff`) |
+| **20-Turn Simulated Session Raw Input Tokens** | **376K tok** (`ReadCache` + Frozen Prefix) | ~2.42M – 2.50M tok (naive baseline) | Deterministic harness simulation (`char/4` estimate) |
+| **Multimodal Context Surgical Prune** | **28.3K → 2.8K tok (-89.9%)** | Full-history summarization | Heuristic token estimator; index-0 prefix unchanged |
+
+*\*Architectural stack ranges represent typical packaged Chromium/Node.js desktop agent apps vs. a single-process native binary; see [BENCHMARKS.md](BENCHMARKS.md) for exact measurement boundaries and assumptions.*
 
 ---
 
