@@ -25,16 +25,16 @@ type settingsNavItem struct {
 }
 
 var settingsSections = []settingsNavItem{
-	{"general", "General", "通用设置", "language shortcut autonomy allowlist 语言 快捷键", IconSliders},
-	{"providers", "Providers & Models", "模型与供应商", "api key custom openai anthropic deepseek gemini ollama 供应商 模型", IconKey},
-	{"router", "Context & KV Cache", "上下文与缓存", "kv cache dedup reasoning compaction escalation 缓存 推理", IconBolt},
-	{"agents", "Sub-Agents", "并行子代理", "profiles architect debugger reviewer explorer 子代理", IconUser},
-	{"appearance", "Appearance & Chat", "外观与对话", "theme dark light font width queue steer sidebar 主题 字体", IconSun},
-	{"projects", "Projects & SSH", "项目与远程 SSH", "workspace worktree remote ssh directory 工作区", IconFolder},
-	{"mcp", "MCP Servers", "MCP 服务", "tools protocol stdio presets context7 playwright", IconServer},
-	{"skills", "Skills & Prompts", "技能与提示词", "skill.md claude codex agents slash templates 技能 模板", IconBook},
-	{"memory", "Local Memory", "本地长期记忆", "memory.md preferences facts auto retrieve 记忆", IconBrain},
-	{"usage", "Tokens & Shortcuts", "统计与快捷键", "tokens cache export keybindings 统计 导出", IconLayers},
+	{"general", "General", "通用设置", "language shortcut autonomy allowlist 语言 快捷键 bahasa pintasan izin otonomi", IconSliders},
+	{"providers", "Providers & Models", "模型与供应商", "api key custom openai anthropic deepseek gemini ollama 供应商 模型 penyedia model kunci api", IconKey},
+	{"router", "Context & KV Cache", "上下文与缓存", "kv cache dedup reasoning compaction escalation 缓存 推理 konteks cache pemadatan", IconBolt},
+	{"agents", "Sub-Agents", "并行子代理", "profiles architect debugger reviewer explorer 子代理 sub-agen agen", IconUser},
+	{"appearance", "Appearance & Chat", "外观与对话", "theme dark light font width queue steer sidebar 主题 字体 tampilan tema huruf obrolan", IconSun},
+	{"projects", "Projects & SSH", "项目与远程 SSH", "workspace worktree remote ssh directory 工作区 proyek ruang kerja", IconFolder},
+	{"mcp", "MCP Servers", "MCP 服务", "tools protocol stdio presets context7 playwright server mcp alat", IconServer},
+	{"skills", "Skills & Prompts", "技能与提示词", "skill.md claude codex agents slash templates 技能 模板 keterampilan prompt", IconBook},
+	{"memory", "Local Memory", "本地长期记忆", "memory.md preferences facts auto retrieve 记忆 memori lokal", IconBrain},
+	{"usage", "Tokens & Shortcuts", "统计与快捷键", "tokens cache export keybindings 统计 导出 statistik token pintasan", IconLayers},
 }
 
 func (a *App) settingsNavLabel(item settingsNavItem) string {
@@ -194,6 +194,7 @@ func (a *App) renderSettingsGeneral(c *ui.Context, p Palette) {
 			segmentedControl(c, p, []segmentOption{
 				{ID: "en", Label: "English"},
 				{ID: "zh", Label: "简体中文"},
+				{ID: "id", Label: "Bahasa Indonesia"},
 			}, cfg.UI.Language, func(v string) {
 				cfg.UI.Language = v
 				a.Engine.SaveConfig()

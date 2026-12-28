@@ -309,8 +309,18 @@ Principles:
 - Before claiming a fix works, verify with tests or builds via run_shell.
 - Never leak secrets or modify files outside the workspace.`
 
-func computeCacheKey(threadID string) string {
-	h := sha256.Sum256([]byte("kodo-v1:" + threadID + ":" + frozenSystemPrompt))
+func systemPromptForLanguage(lang string) string {
+	if strings.EqualFold(strings.TrimSpace(lang), "id") {
+		return frozenSystemPrompt + "\n- Respond in clear, natural Bahasa Indonesia while keeping code, file paths, shell commands, and technical identifiers verbatim."
+	}
+	return frozenSystemPrompt
+}
+
+func computeCacheKey(threadID, sysPrompt string) string {
+	if sysPrompt == "" {
+		sysPrompt = frozenSystemPrompt
+	}
+	h := sha256.Sum256([]byte("kodo-v1:" + threadID + ":" + sysPrompt))
 	return "kodo_" + hex.EncodeToString(h[:8])
 }
 
@@ -336,9 +346,6 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 		cfg.ReconcileModelRefs()
 		for _, t := range saved.Threads {
 			t.readCache = tools.NewReadCache()
-			if t.CacheKey == "" {
-				t.CacheKey = computeCacheKey(t.ID)
-			}
 			if t.CreatedAt.IsZero() {
 				t.CreatedAt = now
 			}
@@ -359,7 +366,10 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 				t.Status = StatusIdle
 			}
 			if len(t.Messages) == 0 {
-				t.Messages = []gateway.Message{{Role: "system", Content: frozenSystemPrompt}}
+				t.Messages = []gateway.Message{{Role: "system", Content: systemPromptForLanguage(cfg.UI.Language)}}
+			}
+			if t.CacheKey == "" {
+				t.CacheKey = computeCacheKey(t.ID, t.Messages[0].Content)
 			}
 			t.ChangedFiles, t.AddLines, t.DelLines = worktree.DiffSummary(t.Workspace)
 		}
@@ -375,6 +385,7 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 	branch := worktree.CurrentBranch(cfg.Workspace)
 	files, adds, dels := worktree.DiffSummary(cfg.Workspace)
 	_, initSpec, _ := cfg.ResolveModelRef(cfg.RouterMode)
+	sysPrompt := systemPromptForLanguage(cfg.UI.Language)
 	mainThread := &Thread{
 		ID:           "main",
 		Title:        "New Session",
@@ -385,13 +396,13 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 		UpdatedAt:    now,
 		Status:       StatusIdle,
 		Mode:         "Act",
-		CacheKey:     computeCacheKey("main"),
+		CacheKey:     computeCacheKey("main", sysPrompt),
 		ActiveModel:  initSpec.ID,
 		ActiveTier:   initSpec.Name,
 		ChangedFiles: files,
 		AddLines:     adds,
 		DelLines:     dels,
-		Messages:     []gateway.Message{{Role: "system", Content: frozenSystemPrompt}},
+		Messages:     []gateway.Message{{Role: "system", Content: sysPrompt}},
 		readCache:    tools.NewReadCache(),
 	}
 	if cp, err := worktree.CreatePreTurnSnapshot(cfg.Workspace, "main", "Session baseline", 0, 1); err == nil {
@@ -629,6 +640,14 @@ func (e *Engine) SaveConfig() {
 	e.Config.SyncOpenKodoFromProvider()
 	_ = e.Config.Save()
 	e.Gateway = gateway.NewClient(e.Config.BaseURL, e.Config.UsageURL, e.Config.APIKey)
+	sysPrompt := systemPromptForLanguage(e.Config.UI.Language)
+	for _, th := range e.Threads {
+		// Preserve frozen index-0 KV prefix cache on threads that already have turns.
+		if len(th.Turns) == 0 && len(th.Messages) <= 1 {
+			th.Messages = []gateway.Message{{Role: "system", Content: sysPrompt}}
+			th.CacheKey = computeCacheKey(th.ID, sysPrompt)
+		}
+	}
 	ws := e.Config.Workspace
 	if t := e.activeThreadLocked(); t != nil && t.Workspace != "" {
 		ws = t.Workspace
@@ -704,6 +723,7 @@ func (e *Engine) NewThreadInWorkspace(title, workspaceDir string, isolateWorktre
 
 	files, adds, dels := worktree.DiffSummary(ws)
 	_, spec, canonRef := e.Config.ResolveModelRef(e.Config.RouterMode)
+	sysPrompt := systemPromptForLanguage(e.Config.UI.Language)
 	t := &Thread{
 		ID:               id,
 		Title:            title,
@@ -716,13 +736,13 @@ func (e *Engine) NewThreadInWorkspace(title, workspaceDir string, isolateWorktre
 		UpdatedAt:        now,
 		Status:           StatusIdle,
 		Mode:             "Act",
-		CacheKey:         computeCacheKey(id),
+		CacheKey:         computeCacheKey(id, sysPrompt),
 		ActiveModel:      spec.ID,
 		ActiveTier:       spec.Name,
 		ChangedFiles:     files,
 		AddLines:         adds,
 		DelLines:         dels,
-		Messages:         []gateway.Message{{Role: "system", Content: frozenSystemPrompt}},
+		Messages:         []gateway.Message{{Role: "system", Content: sysPrompt}},
 		readCache:        tools.NewReadCache(),
 	}
 	if cp, err := worktree.CreatePreTurnSnapshot(ws, id, "Session baseline", 0, 1); err == nil {
@@ -752,6 +772,7 @@ func (e *Engine) NewSSHThread(title, sshHost, remoteDir string) *Thread {
 		title = "SSH · " + sshHost
 	}
 	_, sshSpec, _ := e.Config.ResolveModelRef(e.Config.RouterMode)
+	sysPrompt := systemPromptForLanguage(e.Config.UI.Language)
 	t := &Thread{
 		ID:          id,
 		Title:       title,
@@ -762,10 +783,10 @@ func (e *Engine) NewSSHThread(title, sshHost, remoteDir string) *Thread {
 		UpdatedAt:   now,
 		Status:      StatusIdle,
 		Mode:        "Act",
-		CacheKey:    computeCacheKey(id),
+		CacheKey:    computeCacheKey(id, sysPrompt),
 		ActiveModel: sshSpec.ID,
 		ActiveTier:  sshSpec.Name,
-		Messages:    []gateway.Message{{Role: "system", Content: frozenSystemPrompt}},
+		Messages:    []gateway.Message{{Role: "system", Content: sysPrompt}},
 		readCache:   tools.NewReadCache(),
 	}
 	e.Threads = append([]*Thread{t}, e.Threads...)
@@ -976,6 +997,10 @@ func (e *Engine) ForkThreadFromTurn(threadID string, turnIdx int) *Thread {
 		msgCut = len(src.Messages)
 	}
 	clonedMsgs := append([]gateway.Message(nil), src.Messages[:msgCut]...)
+	forkSysPrompt := frozenSystemPrompt
+	if len(clonedMsgs) > 0 && clonedMsgs[0].Content != "" {
+		forkSysPrompt = clonedMsgs[0].Content
+	}
 
 	forked := &Thread{
 		ID:            newID,
@@ -988,7 +1013,7 @@ func (e *Engine) ForkThreadFromTurn(threadID string, turnIdx int) *Thread {
 		UpdatedAt:     now,
 		Status:        StatusIdle,
 		Mode:          src.Mode,
-		CacheKey:      computeCacheKey(newID),
+		CacheKey:      computeCacheKey(newID, forkSysPrompt),
 		Turns:         clonedTurns,
 		Messages:      clonedMsgs,
 		ActiveModel:   src.ActiveModel,
@@ -1187,7 +1212,9 @@ func (e *Engine) ClearThread(threadID string) {
 			t.Turns = nil
 			t.Queue = nil
 			t.steerQueue = nil
-			t.Messages = []gateway.Message{{Role: "system", Content: frozenSystemPrompt}}
+			sysPrompt := systemPromptForLanguage(e.Config.UI.Language)
+			t.Messages = []gateway.Message{{Role: "system", Content: sysPrompt}}
+			t.CacheKey = computeCacheKey(t.ID, sysPrompt)
 			t.PendingApproval = nil
 			t.PendingQuestion = nil
 			t.Status = StatusIdle
@@ -1826,7 +1853,7 @@ func (e *Engine) OptimizeUserPrompt(rawPrompt string, done func(string, error)) 
 		out, err := gw.CompleteQuick(
 			ctx,
 			opts,
-			"Rewrite the user's software engineering prompt to be concise, unambiguous, and directly actionable for an autonomous coding agent. Preserve the user's language (Chinese or English) and exact file/symbol names. Output ONLY the improved prompt text with no quotes or preamble.",
+			"Rewrite the user's software engineering prompt to be concise, unambiguous, and directly actionable for an autonomous coding agent. Preserve the user's language (English, Chinese, Bahasa Indonesia, etc.) and exact file/symbol names. Output ONLY the improved prompt text with no quotes or preamble.",
 			rawPrompt,
 		)
 		if done != nil {
@@ -3044,8 +3071,15 @@ func (e *Engine) runSubagent(ctx context.Context, workspace string, rc *tools.Re
 	subOpts := parentOpts
 	subOpts.ReasoningEffort = "off"
 
+	e.mu.RLock()
+	uiLang := e.Config.UI.Language
+	e.mu.RUnlock()
+	subPrompt := fmt.Sprintf("You are Kodo Sub-Agent (%s). Inspect the workspace concisely using read-only tools and return exact file paths, line numbers, and findings in <=250 words.", a.Role)
+	if strings.EqualFold(strings.TrimSpace(uiLang), "id") {
+		subPrompt += " Respond in natural Bahasa Indonesia while keeping file paths, symbols, commands, and code verbatim."
+	}
 	msgs := []gateway.Message{
-		{Role: "system", Content: fmt.Sprintf("You are Kodo Sub-Agent (%s). Inspect the workspace concisely using read-only tools and return exact file paths, line numbers, and findings in <=250 words.", a.Role)},
+		{Role: "system", Content: subPrompt},
 		{Role: "user", Content: a.Task},
 	}
 	roTools := tools.ReadOnlyDefinitions()

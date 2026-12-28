@@ -5,17 +5,58 @@ import (
 	"strings"
 )
 
-// isZH reports whether the user selected Simplified Chinese ("zh") in Settings -> General.
-func (a *App) isZH() bool {
-	return a != nil && a.Engine != nil && a.Engine.Config != nil && a.Engine.Config.UI.Language == "zh"
+func (a *App) uiLanguage() string {
+	if a != nil && a.Engine != nil && a.Engine.Config != nil {
+		if lang := strings.TrimSpace(a.Engine.Config.UI.Language); lang != "" {
+			return lang
+		}
+	}
+	return "en"
 }
 
-// tr returns zh when Simplified Chinese is active, otherwise en.
+// isZH reports whether the user selected Simplified Chinese ("zh") in Settings -> General.
+func (a *App) isZH() bool {
+	return a.uiLanguage() == "zh"
+}
+
+// isID reports whether the user selected Bahasa Indonesia ("id") in Settings -> General.
+func (a *App) isID() bool {
+	return a.uiLanguage() == "id"
+}
+
+// tr returns the localized UI string for the active interface language ("en", "zh", or "id").
 func (a *App) tr(en, zh string) string {
-	if a.isZH() && zh != "" {
-		return zh
+	switch a.uiLanguage() {
+	case "zh":
+		if zh != "" {
+			return zh
+		}
+	case "id":
+		if id, ok := indonesianUI[en]; ok && id != "" {
+			return id
+		}
 	}
 	return en
+}
+
+// tr3 selects between explicit English, Simplified Chinese, and Bahasa Indonesia strings.
+func (a *App) tr3(en, zh, id string) string {
+	switch a.uiLanguage() {
+	case "zh":
+		if zh != "" {
+			return zh
+		}
+	case "id":
+		if id != "" {
+			return id
+		}
+	}
+	return en
+}
+
+// trf formats a localized printf-style template while preserving both zh and id translations.
+func (a *App) trf(enFmt, zhFmt string, args ...any) string {
+	return fmt.Sprintf(a.tr(enFmt, zhFmt), args...)
 }
 
 // formatIntCommas formats an integer with standard thousands separators (e.g. 84000 -> "84,000").

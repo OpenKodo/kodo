@@ -231,29 +231,17 @@ func (a *App) renderDockContextTab(c *ui.Context, p Palette, t *agent.Thread) {
 							ui.Text(c, a.tr("Quick Prune:", "定点瘦身:")).FontSize(11).FontWeight(500).TextColor(p.MutedForeground).SingleLine()
 							ui.Row(c).Gap(5).Wrap().Children(func() {
 								if rep.ImageCount > 0 {
-									imgBtnLbl := a.tr(
-										fmt.Sprintf("Drop %d Image(s) (-%s)", rep.ImageCount, formatCompactTokensUpper(rep.ImageTokens)),
-										fmt.Sprintf("清理全部 %d 张图片 (-%s)", rep.ImageCount, formatCompactTokensUpper(rep.ImageTokens)),
-									)
+									imgBtnLbl := a.trf("Drop %d Image(s) (-%s)", "清理全部 %d 张图片 (-%s)", rep.ImageCount, formatCompactTokensUpper(rep.ImageTokens))
 									if toolbarPill(c, p, IconTrash, imgBtnLbl, false, false).Clicked() {
 										freed := a.Engine.PruneAllContextImages(t.ID)
-										c.Toast(a.tr(
-											fmt.Sprintf("Removed images (-%s tokens)", formatIntCommas(freed)),
-											fmt.Sprintf("已从上下文移除图片 (-%s tokens)", formatIntCommas(freed)),
-										))
+										c.Toast(a.trf("Removed images (-%s tokens)", "已从上下文移除图片 (-%s tokens)", formatIntCommas(freed)))
 									}
 								}
 								if rep.LargeToolCount > 0 {
-									toolLbl := a.tr(
-										fmt.Sprintf("Trim %d Large Tool Output(s)", rep.LargeToolCount),
-										fmt.Sprintf("清理 %d 条大体积工具输出", rep.LargeToolCount),
-									)
+									toolLbl := a.trf("Trim %d Large Tool Output(s)", "清理 %d 条大体积工具输出", rep.LargeToolCount)
 									if toolbarPill(c, p, IconSliders, toolLbl, false, false).Clicked() {
 										freed := a.Engine.PruneLargeToolOutputs(t.ID)
-										c.Toast(a.tr(
-											fmt.Sprintf("Trimmed tool outputs (-%s tokens)", formatIntCommas(freed)),
-											fmt.Sprintf("已清理大体积工具输出 (-%s tokens)", formatIntCommas(freed)),
-										))
+										c.Toast(a.trf("Trimmed tool outputs (-%s tokens)", "已清理大体积工具输出 (-%s tokens)", formatIntCommas(freed)))
 									}
 								}
 								if len(t.Turns) >= 2 {
@@ -372,10 +360,7 @@ func (a *App) renderDockContextTab(c *ui.Context, p Palette, t *agent.Thread) {
 								if delBtn.Clicked() {
 									freed, title := a.Engine.PruneContextItem(t.ID, it.ID)
 									if freed > 0 {
-										c.Toast(a.tr(
-											fmt.Sprintf("Removed %s (-%s tok)", title, formatIntCommas(freed)),
-											fmt.Sprintf("已移除 %s (-%s tok)", title, formatIntCommas(freed)),
-										))
+										c.Toast(a.trf("Removed %s (-%s tok)", "已移除 %s (-%s tok)", title, formatIntCommas(freed)))
 									}
 								}
 							} else {

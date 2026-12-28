@@ -294,10 +294,7 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 					ui.Row(c).FillWidth().Height(34).Padding(0, 12).Background(p.Canvas).
 						BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 						Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-							ui.Text(c, a.tr(
-								fmt.Sprintf("Showing first %d of %s lines", maxPreviewLines, formatIntCommas(totalLines)),
-								fmt.Sprintf("当前显示前 %d / %s 行", maxPreviewLines, formatIntCommas(totalLines)),
-							)).FontSize(11).TextColor(p.MutedForeground)
+							ui.Text(c, a.trf("Showing first %d of %s lines", "当前显示前 %d / %s 行", maxPreviewLines, formatIntCommas(totalLines))).FontSize(11).TextColor(p.MutedForeground)
 							if toolbarPill(c, p, nil, a.tr("Load full file", "加载完整文件"), false, false).Clicked() {
 								a.ExplorerFullFile[a.SelectedExplorerFile] = true
 							}
@@ -1504,7 +1501,7 @@ func (a *App) renderDockMediaStudio(c *ui.Context, p Palette, t *agent.Thread) {
 									a.AttachedFiles = append(a.AttachedFiles, a.MediaStudioLastFile)
 								}
 								a.ComposerText = fmt.Sprintf("Integrate the generated asset `%s` into our UI layout cleanly.", a.MediaStudioLastFile)
-								c.Toast(a.tr("Prepared prompt with "+a.MediaStudioLastFile, "已将生成素材带入对话输入框"))
+								c.Toast(a.tr3("Prepared prompt with "+a.MediaStudioLastFile, "已将生成素材带入对话输入框", "Prompt disiapkan dengan "+a.MediaStudioLastFile))
 							}
 							if iconBtn(c, p, IconCopy, 12, false, a.tr("Copy path", "复制路径")).Clicked() {
 								c.WriteClipboard(a.MediaStudioLastFile)

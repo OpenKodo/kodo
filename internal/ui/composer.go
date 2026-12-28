@@ -567,7 +567,7 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 						d := svc.ReadClipboardData(transfer.FileList, transfer.PNG)
 						if files, err := d.Files(); err == nil && len(files) > 0 {
 							if n := a.attachLocalPaths(files); n > 0 {
-								a.PendingToast = a.tr(fmt.Sprintf("Attached %d pasted file(s)", n), fmt.Sprintf("已粘贴 %d 个文件", n))
+								a.PendingToast = a.trf("Attached %d pasted file(s)", "已粘贴 %d 个文件", n)
 								return true
 							}
 						}
