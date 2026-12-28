@@ -54,9 +54,9 @@ func (a *App) buildPaletteItems(c *ui.Context) []paletteItem {
 			})
 		}},
 		{Category: qCat, Title: a.tr("New Isolated Git Worktree", "新建隔离 Git Worktree 会话"), Icon: IconGitBranch, Action: func() {
-			nt := a.Engine.NewThread("Parallel Worktree", true)
+			nt := a.Engine.NewThread(a.tl("Parallel Worktree", "Paralel Çalışma Ağacı"), true)
 			a.NavigateToThread(nt.ID)
-			c.Toast("Spawned worktree " + nt.Branch)
+			c.Toast(a.tl("Spawned worktree ", "Çalışma ağacı başlatıldı: ") + nt.Branch)
 		}},
 		{Category: qCat, Title: a.tr("Toggle Changes Diff", "切换代码变更对比面板"), Shortcut: "⌘D", Icon: IconGitDiff, Action: func() {
 			a.ToggleDock(DockChanges)
@@ -123,8 +123,8 @@ func (a *App) buildPaletteItems(c *ui.Context) []paletteItem {
 				continue
 			}
 			items = append(items, paletteItem{
-				Category: "MODELS",
-				Title:    "Switch Model → " + mName,
+				Category: a.tl("MODELS", "MODELLER"),
+				Title:    a.tl("Switch Model → ", "Model Değiştir → ") + mName,
 				Meta:     pName,
 				Icon:     IconCpu,
 				Action: func() {
@@ -133,7 +133,7 @@ func (a *App) buildPaletteItems(c *ui.Context) []paletteItem {
 						tid = t.ID
 					}
 					a.Engine.SetThreadModelOverride(tid, ref)
-					c.Toast("Model: " + mName)
+					c.Toast(a.tl("Model: ", "Model: ") + mName)
 				},
 			})
 		}
@@ -152,7 +152,7 @@ func (a *App) buildPaletteItems(c *ui.Context) []paletteItem {
 				continue
 			}
 			items = append(items, paletteItem{
-				Category: "SESSIONS",
+				Category: a.tl("SESSIONS", "OTURUMLAR"),
 				Title:    title,
 				Meta:     filepath.Base(th.Workspace) + " · " + br,
 				Icon:     IconMessage,
@@ -174,9 +174,9 @@ func (a *App) buildPaletteItems(c *ui.Context) []paletteItem {
 			continue
 		}
 		items = append(items, paletteItem{
-			Category: "FILES",
+			Category: a.tl("FILES", "DOSYALAR"),
 			Title:    rel,
-			Meta:     "Open in Files Dock & @attach",
+			Meta:     a.tl("Open in Files Dock & @attach", "Dosyalar Panelinde Aç ve @ ile ekle"),
 			Icon:     IconFileCode,
 			Action: func() {
 				a.SelectedExplorerFile = rel
@@ -195,9 +195,32 @@ func (a *App) buildPaletteItems(c *ui.Context) []paletteItem {
 		if !matches(secLbl, sec.Keywords, "settings") {
 			continue
 		}
+		trLabel := sec.Label
+		switch sec.ID {
+		case "general":
+			trLabel = "Genel"
+		case "providers":
+			trLabel = "Sağlayıcılar ve Modeller"
+		case "router":
+			trLabel = "Bağlam ve KV Önbelleği"
+		case "agents":
+			trLabel = "Alt Ajanlar"
+		case "appearance":
+			trLabel = "Görünüm ve Sohbet"
+		case "projects":
+			trLabel = "Projeler ve SSH"
+		case "mcp":
+			trLabel = "MCP Sunucuları"
+		case "skills":
+			trLabel = "Beceriler ve İstemler"
+		case "memory":
+			trLabel = "Yerel Bellek"
+		case "usage":
+			trLabel = "Tokenlar ve Kısayollar"
+		}
 		items = append(items, paletteItem{
-			Category: "SETTINGS",
-			Title:    "Settings → " + secLbl,
+			Category: a.tl("SETTINGS", "AYARLAR"),
+			Title:    a.tl("Settings → ", "Ayarlar → ") + a.tl(sec.Label, trLabel),
 			Shortcut: "⌘,",
 			Icon:     sec.Icon,
 			Action: func() {
@@ -295,7 +318,7 @@ func (a *App) renderCommandPalette(c *ui.Context, p Palette) {
 						r.Children(func() {
 							ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(9).Children(func() {
 								ui.Icon(c, entry.Icon).Size(13.5, 13.5).TextColor(p.MutedForeground)
-								ui.Text(c, entry.Title).FontSize(12.5).FontWeight(500).TextColor(p.Foreground).MaxLines(1)
+								ui.Text(c, a.displayThreadTitle(entry.Title)).FontSize(12.5).FontWeight(500).TextColor(p.Foreground).MaxLines(1)
 							})
 							ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(10).Children(func() {
 								if entry.Meta != "" {
@@ -321,8 +344,8 @@ func (a *App) renderCommandPalette(c *ui.Context, p Palette) {
 			ui.Row(c).FillWidth().Height(28).Padding(0, 14).Background(p.Canvas).
 				BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "↑↓ navigate · ↵ select · esc close").Font(monoFont).FontSize(10.5).TextColor(p.Faint)
-					ui.Textf(c, "%d results", len(items)).Font(monoFont).FontSize(10.5).TextColor(p.Faint)
+					ui.Text(c, a.tl("↑↓ navigate · ↵ select · esc close", "↑↓ gezin · ↵ seç · esc kapat")).Font(monoFont).FontSize(10.5).TextColor(p.Faint)
+					ui.Textf(c, a.tl("%d results", "%d sonuç"), len(items)).Font(monoFont).FontSize(10.5).TextColor(p.Faint)
 				})
 		})
 	})
@@ -330,23 +353,23 @@ func (a *App) renderCommandPalette(c *ui.Context, p Palette) {
 
 // renderNewSessionDialog provides clean Local / Isolated Git Worktree / Remote SSH session creation (`⌘N`).
 func (a *App) renderNewSessionDialog(c *ui.Context, p Palette) {
-	modalShell(c, p, &a.NewSessionOpen, 480, "New Workspace Session", nil, func() {
+	modalShell(c, p, &a.NewSessionOpen, 480, a.tl("New Workspace Session", "Yeni Çalışma Alanı Oturumu"), nil, func() {
 		mode := "local"
 		if a.NewSessionSSH {
 			mode = "ssh"
 		}
 		segmentedControlFill(c, p, []segmentOption{
-			{ID: "local", Label: "Local / Git Worktree"},
-			{ID: "ssh", Label: "Remote SSH"},
+			{ID: "local", Label: a.tl("Local / Git Worktree", "Yerel / Git Çalışma Ağacı")},
+			{ID: "ssh", Label: a.tl("Remote SSH", "Uzak SSH")},
 		}, mode, func(m string) {
 			a.NewSessionSSH = (m == "ssh")
 		})
 
-		styledInputFocus(c, p, &a.NewSessionTitle, "Session title (optional, auto-named from Turn 1)…")
+		styledInputFocus(c, p, &a.NewSessionTitle, a.tl("Session title (optional, auto-named from Turn 1)…", "Oturum başlığı (isteğe bağlı, 1. Turdan otomatik adlandırılır)…"))
 
 		if a.NewSessionSSH {
-			styledInput(c, p, &a.NewSSHHost, "SSH Host (e.g. root@prod-api or devbox)…")
-			styledInput(c, p, &a.NewSSHDir, "Remote Workspace Directory (e.g. /srv/app)…")
+			styledInput(c, p, &a.NewSSHHost, a.tl("SSH Host (e.g. root@prod-api or devbox)…", "SSH Sunucusu (örn. root@prod-api veya devbox)…"))
+			styledInput(c, p, &a.NewSSHDir, a.tl("Remote Workspace Directory (e.g. /srv/app)…", "Uzak Çalışma Alanı Dizini (örn. /srv/app)…"))
 
 			if len(a.Engine.Config.SSHHosts) > 0 {
 				ui.Row(c).FillWidth().Gap(6).Wrap().Children(func() {
@@ -361,10 +384,10 @@ func (a *App) renderNewSessionDialog(c *ui.Context, p Palette) {
 			}
 
 			ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
-				if ghostBtn(c, p, "Cancel").Clicked() {
+				if ghostBtn(c, p, a.tl("Cancel", "İptal")).Clicked() {
 					a.NewSessionOpen = false
 				}
-				if primaryBtn(c, p, "Connect SSH Session").Clicked() && strings.TrimSpace(a.NewSSHHost) != "" {
+				if primaryBtn(c, p, a.tl("Connect SSH Session", "SSH Oturumuna Bağlan")).Clicked() && strings.TrimSpace(a.NewSSHHost) != "" {
 					nt := a.Engine.NewSSHThread(a.NewSessionTitle, a.NewSSHHost, a.NewSSHDir)
 					a.NavigateToThread(nt.ID)
 					a.NewSessionOpen = false
@@ -375,10 +398,10 @@ func (a *App) renderNewSessionDialog(c *ui.Context, p Palette) {
 
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Grow(1).MinWidth(0).Children(func() {
-				styledInput(c, p, &a.NewSessionDir, "Local project directory path…")
+				styledInput(c, p, &a.NewSessionDir, a.tl("Local project directory path…", "Yerel proje dizini yolu…"))
 			})
-			if secondaryBtn(c, p, "Browse…").Clicked() {
-				a.PickDirectoryNative("Choose Project Directory", firstStr(a.NewSessionDir, a.Engine.Config.Workspace), func(chosen string) {
+			if secondaryBtn(c, p, a.tl("Browse…", "Gözat…")).Clicked() {
+				a.PickDirectoryNative(a.tl("Choose Project Directory", "Proje Dizini Seç"), firstStr(a.NewSessionDir, a.Engine.Config.Workspace), func(chosen string) {
 					a.NewSessionDir = chosen
 				})
 			}
@@ -398,17 +421,17 @@ func (a *App) renderNewSessionDialog(c *ui.Context, p Palette) {
 		ui.Row(c).FillWidth().Padding(8, 10).Radius(8).Background(p.Canvas).Border(1, p.Border).
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 				ui.Column(c).Gap(1).Children(func() {
-					ui.Text(c, "Isolate in Dedicated Git Worktree").FontSize(12).FontWeight(500).TextColor(p.Foreground)
-					ui.Text(c, "Creates a clean kodo/<branch> worktree for conflict-free parallel coding").FontSize(10.5).TextColor(p.MutedForeground)
+					ui.Text(c, a.tl("Isolate in Dedicated Git Worktree", "Özel Git Çalışma Ağacında İzole Et")).FontSize(12).FontWeight(500).TextColor(p.Foreground)
+					ui.Text(c, a.tl("Creates a clean kodo/<branch> worktree for conflict-free parallel coding", "Çakışmasız paralel kodlama için temiz bir kodo/<branch> çalışma ağacı oluşturur")).FontSize(10.5).TextColor(p.MutedForeground)
 				})
 				ui.Switch(c, &a.NewSessionIsolate)
 			})
 
 		ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
-			if ghostBtn(c, p, "Cancel").Clicked() {
+			if ghostBtn(c, p, a.tl("Cancel", "İptal")).Clicked() {
 				a.NewSessionOpen = false
 			}
-			if primaryBtn(c, p, "Create Session").Clicked() {
+			if primaryBtn(c, p, a.tl("Create Session", "Oturum Oluştur")).Clicked() {
 				nt := a.Engine.NewThreadInWorkspace(a.NewSessionTitle, a.NewSessionDir, a.NewSessionIsolate)
 				a.NavigateToThread(nt.ID)
 				a.NewSessionOpen = false

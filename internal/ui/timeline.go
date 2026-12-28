@@ -47,23 +47,27 @@ func (a *App) renderTopSessionStrip(c *ui.Context, p Palette, t *agent.Thread) {
 		bottomBorder = 0
 	}
 
-	ui.Row(c).FillWidth().Height(44).Padding(0, 12, 0, leftPad).
+	rightPad := float32(12)
+	if !a.DockOpen {
+		rightPad += titleBarControlsRightInset()
+	}
+	ui.Row(c).FillWidth().Height(44).Padding(0, rightPad, 0, leftPad).
 		BorderWidth(0, 0, bottomBorder, 0).BorderColor(p.Border).
 		Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(10).DragWindow().Children(func() {
 
 			// Left: macOS traffic-light-safe Sidebar + Back/Forward controls when collapsed, plus session breadcrumb (hidden on empty draft!)
 			ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(6).Children(func() {
 				if !a.ShowSidebar {
-					if iconBtn(c, p, IconSidebar, 14, false, "Show sidebar (⌘B)").Clicked() {
+					if iconBtn(c, p, IconSidebar, 14, false, a.tl("Show sidebar (⌘B)", "Kenar çubuğunu göster (⌘B)")).Clicked() {
 						a.ShowSidebar = true
 					}
-					backBtn := iconBtn(c, p, IconChevronLeft, 14, false, "Previous session (⌘[)")
+					backBtn := iconBtn(c, p, IconChevronLeft, 14, false, a.tl("Previous session (⌘[)", "Önceki oturum (⌘[)"))
 					if !a.CanNavBack() {
 						backBtn.Opacity(0.35)
 					} else if backBtn.Clicked() {
 						a.NavBack()
 					}
-					fwdBtn := iconBtn(c, p, IconChevronRight, 14, false, "Next session (⌘])")
+					fwdBtn := iconBtn(c, p, IconChevronRight, 14, false, a.tl("Next session (⌘])", "Sonraki oturum (⌘])"))
 					if !a.CanNavForward() {
 						fwdBtn.Opacity(0.35)
 					} else if fwdBtn.Clicked() {
@@ -100,7 +104,7 @@ func (a *App) renderTopSessionStrip(c *ui.Context, p Palette, t *agent.Thread) {
 						titleBox.Background(p.Muted)
 					}
 					titleBox.Children(func() {
-						ui.Text(c, t.Title).FontSize(13).FontWeight(600).TextColor(p.Foreground).MaxLines(1)
+						ui.Text(c, a.displayThreadTitle(t.Title)).FontSize(13).FontWeight(600).TextColor(p.Foreground).MaxLines(1)
 					})
 					if titleBox.Clicked() {
 						a.RenameDraft = t.Title
@@ -114,7 +118,7 @@ func (a *App) renderTopSessionStrip(c *ui.Context, p Palette, t *agent.Thread) {
 					starIcon = IconStarFilled
 					starCol = p.Working
 				}
-				favBtn := ui.Box(c).Size(24, 24).Radius(6).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Tooltip("Toggle favorite")
+				favBtn := ui.Box(c).Size(24, 24).Radius(6).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Tooltip(a.tl("Toggle favorite", "Favori durumunu değiştir"))
 				if favBtn.Hovered() {
 					favBtn.Background(p.Muted)
 				}
@@ -143,7 +147,7 @@ func (a *App) renderTopSessionStrip(c *ui.Context, p Palette, t *agent.Thread) {
 			// Right: Pure Chat & Workspace Dock Strip (Quota moved cleanly to Sidebar Account Footer — zero domain mixing!)
 			ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(2).Children(func() {
 				if !isEmptyDraft {
-					if iconBtn(c, p, IconSearch, 13.5, a.ChatSearchOpen, "Find in conversation (⌘F)").Clicked() {
+					if iconBtn(c, p, IconSearch, 13.5, a.ChatSearchOpen, a.tl("Find in conversation (⌘F)", "Sohbette ara (⌘F)")).Clicked() {
 						a.ChatSearchOpen = !a.ChatSearchOpen
 					}
 				}
@@ -156,7 +160,7 @@ func (a *App) renderTopSessionStrip(c *ui.Context, p Palette, t *agent.Thread) {
 					for _, dt := range allDockTabs {
 						tab := dt
 						b := ui.Box(c).Size(27, 27).Radius(6).AlignItems(ui.Center).Justify(ui.Center).
-							Cursor(ui.CursorPointer).Tooltip(tab.Label + " Dock")
+							Cursor(ui.CursorPointer).Tooltip(a.tl(tab.Label+" Dock", tab.Label+" Paneli"))
 						if b.Hovered() {
 							b.Background(p.Muted)
 						}
@@ -194,20 +198,20 @@ func (a *App) renderChatSearchBar(c *ui.Context, p Palette, t *agent.Thread) {
 		BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 		Justify(ui.End).AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Box(c).Width(260).Children(func() {
-				searchInputFocus(c, p, &a.ChatSearchQuery, "Find in conversation…")
+				searchInputFocus(c, p, &a.ChatSearchQuery, a.tl("Find in conversation…", "Sohbette ara…"))
 			})
-			countTxt := "0 matches"
+			countTxt := a.tl("0 matches", "0 eşleşme")
 			if len(matches) > 0 {
 				countTxt = fmt.Sprintf("%d / %d", a.ChatSearchIdx+1, len(matches))
 			}
 			ui.Text(c, countTxt).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
-			if iconBtn(c, p, IconChevronUp, 12, false, "Previous match").Clicked() && len(matches) > 0 {
+			if iconBtn(c, p, IconChevronUp, 12, false, a.tl("Previous match", "Önceki eşleşme")).Clicked() && len(matches) > 0 {
 				a.ChatSearchIdx = (a.ChatSearchIdx - 1 + len(matches)) % len(matches)
 			}
-			if iconBtn(c, p, IconChevronDown, 12, false, "Next match").Clicked() && len(matches) > 0 {
+			if iconBtn(c, p, IconChevronDown, 12, false, a.tl("Next match", "Sonraki eşleşme")).Clicked() && len(matches) > 0 {
 				a.ChatSearchIdx = (a.ChatSearchIdx + 1) % len(matches)
 			}
-			if iconBtn(c, p, IconX, 12, false, "Close search").Clicked() {
+			if iconBtn(c, p, IconX, 12, false, a.tl("Close search", "Aramayı kapat")).Clicked() {
 				a.ChatSearchOpen = false
 				a.ChatSearchQuery = ""
 			}
@@ -469,7 +473,7 @@ func (a *App) renderConversationStream(c *ui.Context, p Palette, t *agent.Thread
 							ui.Row(c).FillWidth().Padding(6, 10).Radius(7).Background(p.Canvas).Border(1, p.Border).
 								Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 									ui.Text(c, notice).FontSize(11.5).TextColor(p.MutedForeground)
-									if iconBtn(c, p, IconX, 11, false, "Dismiss").Clicked() {
+									if iconBtn(c, p, IconX, 11, false, a.tl("Dismiss", "Kapat")).Clicked() {
 										t.LastNotice = ""
 									}
 								})
@@ -484,7 +488,7 @@ func (a *App) renderConversationStream(c *ui.Context, p Palette, t *agent.Thread
 					for idx, tr := range turns {
 						ti := idx
 						dot := ui.Box(c).Size(6, 6).Radius(3).Background(p.BorderStrong).Cursor(ui.CursorPointer).
-							Tooltip(fmt.Sprintf("Turn %d: %s", ti+1, truncateSingle(tr.UserPrompt, 36)))
+							Tooltip(a.tl(fmt.Sprintf("Turn %d: %s", ti+1, truncateSingle(tr.UserPrompt, 36)), fmt.Sprintf("Tur %d: %s", ti+1, truncateSingle(tr.UserPrompt, 36))))
 						if dot.Hovered() {
 							dot.Size(8, 8).Background(p.Ember)
 						}
@@ -525,7 +529,7 @@ func (a *App) renderSingleTurn(c *ui.Context, p Palette, t *agent.Thread, turnId
 		// 1. USER MESSAGE BUBBLE (Right-aligned, subtle hover actions + inline Edit & Resend!)
 		if a.EditingTurnIdx == turnIdx {
 			ui.Column(c).FillWidth().Padding(12, 14).Radius(12).Background(p.Card).Border(1, p.BorderStrong).Gap(8).Children(func() {
-				ui.Textf(c, "Edit Turn #%d", turnIdx+1).FontSize(11).FontWeight(600).TextColor(p.MutedForeground)
+				ui.Textf(c, a.tl("Edit Turn #%d", "Tur #%d Düzenle"), turnIdx+1).FontSize(11).FontWeight(600).TextColor(p.MutedForeground)
 				ta := ui.TextAreaBase(c, &a.EditingTurnDraft).FillWidth().Lines(2, 8).FontSize(baseFont).LineHeight(1.5).TextColor(p.Foreground).AutoFocus()
 				ta.OnTextKey(func(k ui.TextKey) bool {
 					if k.Key == ui.KeyEscape {
@@ -541,15 +545,15 @@ func (a *App) renderSingleTurn(c *ui.Context, p Palette, t *agent.Thread, turnId
 					return false
 				})
 				ui.Row(c).FillWidth().Justify(ui.End).Gap(6).Children(func() {
-					if ghostBtn(c, p, "Cancel").Clicked() {
+					if ghostBtn(c, p, a.tl("Cancel", "İptal")).Clicked() {
 						a.EditingTurnIdx = -1
 					}
-					if secondaryBtn(c, p, "Rollback Files & Resend").Clicked() {
+					if secondaryBtn(c, p, a.tl("Rollback Files & Resend", "Dosyaları Geri Al ve Yeniden Gönder")).Clicked() {
 						draft := a.EditingTurnDraft
 						a.EditingTurnIdx = -1
 						a.Engine.EditAndResendTurn(t.ID, turnIdx, draft, true)
 					}
-					if primaryBtn(c, p, "Resend").Clicked() {
+					if primaryBtn(c, p, a.tl("Resend", "Yeniden Gönder")).Clicked() {
 						draft := a.EditingTurnDraft
 						a.EditingTurnIdx = -1
 						a.Engine.EditAndResendTurn(t.ID, turnIdx, draft, false)
@@ -593,27 +597,27 @@ func (a *App) renderSingleTurn(c *ui.Context, p Palette, t *agent.Thread, turnId
 					op = 1.0
 				}
 				ui.Row(c).Height(22).AlignItems(ui.Center).Gap(2).Opacity(op).Children(func() {
-					if iconBtn(c, p, IconEdit, 11.5, false, "Edit & Resend").Clicked() {
+					if iconBtn(c, p, IconEdit, 11.5, false, a.tl("Edit & Resend", "Düzenle ve Yeniden Gönder")).Clicked() {
 						a.EditingTurnIdx = turnIdx
 						a.EditingTurnDraft = turn.UserPrompt
 					}
-					if iconBtn(c, p, IconRollback, 11.5, false, "Rollback to before this message…").Clicked() {
+					if iconBtn(c, p, IconRollback, 11.5, false, a.tl("Rollback to before this message…", "Bu mesajdan öncesine geri al…")).Clicked() {
 						a.RollbackTurnIdx = turnIdx
 						a.RollbackFilesAndMsgs = true
 						a.RollbackModalOpen = true
 					}
-					if iconBtn(c, p, IconFork, 11.5, false, "Fork conversation branch").Clicked() {
+					if iconBtn(c, p, IconFork, 11.5, false, a.tl("Fork conversation branch", "Sohbet dalını çatalla")).Clicked() {
 						if fk := a.Engine.ForkThreadFromTurn(t.ID, turnIdx); fk != nil {
 							a.NavigateToThread(fk.ID)
-							c.Toast("Forked branch session")
+							c.Toast(a.tl("Forked branch session", "Dal oturumu çatallandı"))
 						}
 					}
-					if iconBtn(c, p, IconQuote, 11.5, false, "Quote").Clicked() {
+					if iconBtn(c, p, IconQuote, 11.5, false, a.tl("Quote", "Alıntıla")).Clicked() {
 						a.ComposerQuote = turn.UserPrompt
 					}
-					if iconBtn(c, p, IconCopy, 11.5, false, "Copy prompt").Clicked() {
+					if iconBtn(c, p, IconCopy, 11.5, false, a.tl("Copy prompt", "İstemi kopyala")).Clicked() {
 						c.WriteClipboard(turn.UserPrompt)
-						c.Toast("Copied user message")
+						c.Toast(a.tl("Copied user message", "Kullanıcı mesajı kopyalandı"))
 					}
 				})
 			})
@@ -623,9 +627,9 @@ func (a *App) renderSingleTurn(c *ui.Context, p Palette, t *agent.Thread, turnId
 		if len(turn.Traces) > 0 || turn.Latency > 0 {
 			var parts []string
 			if turn.Latency > 0 {
-				parts = append(parts, a.tr(
+				parts = append(parts, a.tl(
 					fmt.Sprintf("Worked for %.1fs", turn.Latency.Seconds()),
-					fmt.Sprintf("耗时 %.1fs", turn.Latency.Seconds()),
+					fmt.Sprintf("%.1f sn çalıştı", turn.Latency.Seconds()),
 				))
 			}
 			modelLbl := firstStr(turn.TierLabel, turn.Model)
@@ -678,14 +682,14 @@ func (a *App) renderSingleTurn(c *ui.Context, p Palette, t *agent.Thread, turnId
 							}
 						})
 						ui.Row(c).FillWidth().Gap(18).Wrap().Children(func() {
-							ui.Textf(c, "Input / KV Cached: %s / %s tok (%d%%)", formatIntCommas(turn.PromptTokens), formatIntCommas(turn.CachedTokens), hitPct).
+							ui.Textf(c, a.tl("Input / KV Cached: %s / %s tok (%d%%)", "Giriş / KV Önbellek: %s / %s tok (%d%%)"), formatIntCommas(turn.PromptTokens), formatIntCommas(turn.CachedTokens), hitPct).
 								Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
-							ui.Textf(c, "Output: %s tok", formatIntCommas(turn.OutputTokens)).
+							ui.Textf(c, a.tl("Output: %s tok", "Çıktı: %s tok"), formatIntCommas(turn.OutputTokens)).
 								Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
-							ui.Textf(c, "TTFT: %dms · %.0f tok/s", turn.TTFT.Milliseconds(), turn.LiveTPS).
+							ui.Textf(c, a.tl("TTFT: %dms · %.0f tok/s", "TTFT: %dms · %.0f tok/s"), turn.TTFT.Milliseconds(), turn.LiveTPS).
 								Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft)
 							if len(turn.Traces) > 0 {
-								ui.Textf(c, "Tools: %d steps", len(turn.Traces)).
+								ui.Textf(c, a.tl("Tools: %d steps", "Araçlar: %d adım"), len(turn.Traces)).
 									Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
 							}
 						})
@@ -711,9 +715,9 @@ func (a *App) renderSingleTurn(c *ui.Context, p Palette, t *agent.Thread, turnId
 				}
 				ui.Icon(c, chev).Size(11.5, 11.5).TextColor(fg)
 				ui.Icon(c, IconLightbulb).Size(12.5, 12.5).TextColor(fg)
-				lbl := "Thought process"
+				lbl := a.tl("Thought process", "Düşünme süreci")
 				if isStreamingTurn && turn.AssistantText == "" {
-					lbl = "Thinking…"
+					lbl = a.tl("Thinking…", "Düşünüyor…")
 				}
 				ui.Text(c, lbl).FontSize(12.5).FontWeight(400).TextColor(fg)
 			})
@@ -779,19 +783,19 @@ func (a *App) renderSingleTurn(c *ui.Context, p Palette, t *agent.Thread, turnId
 				ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(10).Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
 						ui.Icon(c, IconShield).Size(13.5, 13.5).TextColor(p.Destructive)
-						ui.Text(c, "Generation error").FontSize(12.5).FontWeight(600).TextColor(p.Destructive)
+						ui.Text(c, a.tl("Generation error", "Oluşturma hatası")).FontSize(12.5).FontWeight(600).TextColor(p.Destructive)
 					})
 					ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-						if secondaryBtn(c, p, "Switch Model").Clicked() {
+						if secondaryBtn(c, p, a.tl("Switch Model", "Modeli Değiştir")).Clicked() {
 							a.ModelPopover = true
 						}
 						if strings.Contains(strings.ToLower(turn.Error), "key") || strings.Contains(turn.Error, "401") || strings.Contains(turn.Error, "403") {
-							if secondaryBtn(c, p, "Providers…").Clicked() {
+							if secondaryBtn(c, p, a.tl("Providers…", "Sağlayıcılar…")).Clicked() {
 								a.SettingsSection = "providers"
 								a.SettingsOpen = true
 							}
 						}
-						if primaryBtn(c, p, "Retry").Clicked() {
+						if primaryBtn(c, p, a.tl("Retry", "Yeniden Dene")).Clicked() {
 							a.Engine.RetryTurn(t.ID, turnIdx)
 						}
 					})
@@ -818,7 +822,7 @@ func (a *App) renderSingleTurn(c *ui.Context, p Palette, t *agent.Thread, turnId
 					AlignItems(ui.Center).Gap(6).Cursor(ui.CursorPointer)
 				pill.Children(func() {
 					ui.Icon(c, IconLayers).Size(11, 11).TextColor(p.Ember)
-					ui.Text(c, "Context Compacted (KV Prefix Preserved)").FontSize(11).TextColor(p.MutedForeground)
+					ui.Text(c, a.tl("Context Compacted (KV Prefix Preserved)", "Bağlam Sıkıştırıldı (KV Öneki Korundu)")).FontSize(11).TextColor(p.MutedForeground)
 					chev := IconChevronRight
 					if exp {
 						chev = IconChevronDown
@@ -936,23 +940,23 @@ func (a *App) renderGroupedToolTracesKeyed(c *ui.Context, p Palette, t *agent.Th
 	}
 	var summaryParts []string
 	if subs > 0 {
-		summaryParts = append(summaryParts, "delegated "+plural(subs, "sub-agent", "sub-agents"))
+		summaryParts = append(summaryParts, a.tl("delegated "+plural(subs, "sub-agent", "sub-agents"), fmt.Sprintf("%d alt ajan görevlendirildi", subs)))
 	}
 	if reads > 0 {
-		summaryParts = append(summaryParts, "read "+plural(reads, "file", "files"))
+		summaryParts = append(summaryParts, a.tl("read "+plural(reads, "file", "files"), fmt.Sprintf("%d dosya okundu", reads)))
 	}
 	if edits > 0 {
 		if edits == 1 && lastEdit != "" {
-			summaryParts = append(summaryParts, "edited "+lastEdit)
+			summaryParts = append(summaryParts, a.tl("edited "+lastEdit, "düzenlendi: "+lastEdit))
 		} else {
-			summaryParts = append(summaryParts, "edited "+plural(edits, "file", "files"))
+			summaryParts = append(summaryParts, a.tl("edited "+plural(edits, "file", "files"), fmt.Sprintf("%d dosya düzenlendi", edits)))
 		}
 	}
 	if cmds > 0 {
-		summaryParts = append(summaryParts, "ran "+plural(cmds, "command", "commands"))
+		summaryParts = append(summaryParts, a.tl("ran "+plural(cmds, "command", "commands"), fmt.Sprintf("%d komut çalıştırıldı", cmds)))
 	}
 	if len(summaryParts) == 0 {
-		summaryParts = append(summaryParts, "ran "+plural(len(traces), "step", "steps"))
+		summaryParts = append(summaryParts, a.tl("ran "+plural(len(traces), "step", "steps"), fmt.Sprintf("%d adım çalıştırıldı", len(traces))))
 	}
 	summary := strings.Join(summaryParts, ", ")
 	if len(summary) > 0 {
@@ -976,7 +980,7 @@ func (a *App) renderGroupedToolTracesKeyed(c *ui.Context, p Palette, t *agent.Th
 			ui.Text(c, summary).FontSize(12.5).FontWeight(400).TextColor(fg).MaxLines(1)
 			if fails > 0 {
 				ui.Box(c).Padding(1, 6).Radius(4).Background(p.DestructiveBg).Shrink(0).Children(func() {
-					ui.Textf(c, "%d failed", fails).Font(monoFont).FontSize(9.5).TextColor(p.Destructive).SingleLine()
+					ui.Textf(c, a.tl("%d failed", "%d başarısız"), fails).Font(monoFont).FontSize(9.5).TextColor(p.Destructive).SingleLine()
 				})
 			}
 		})
@@ -1069,11 +1073,11 @@ func (a *App) renderTurnChangedFilesCard(c *ui.Context, p Palette, files []workt
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 					ui.Icon(c, IconGitDiff).Size(12, 12).TextColor(p.MutedForeground)
-					ui.Textf(c, "%d files changed", len(files)).FontSize(11.5).FontWeight(600).TextColor(p.ForegroundSoft)
+					ui.Textf(c, a.tl("%d files changed", "%d dosya değişti"), len(files)).FontSize(11.5).FontWeight(600).TextColor(p.ForegroundSoft)
 					ui.Textf(c, "+%d", totalAdd).Font(monoFont).FontSize(10.5).TextColor(p.DiffAdded)
 					ui.Textf(c, "-%d", totalDel).Font(monoFont).FontSize(10.5).TextColor(p.DiffRemoved)
 				})
-				if toolbarPill(c, p, nil, "View diff →", false, false).Clicked() {
+				if toolbarPill(c, p, nil, a.tl("View diff →", "Diff'i görüntüle →"), false, false).Clicked() {
 					a.OpenDock(DockChanges)
 				}
 			})
@@ -1126,33 +1130,33 @@ func (a *App) renderAssistantActionBar(c *ui.Context, p Palette, t *agent.Thread
 	}
 	bar.Opacity(op).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(2).Children(func() {
-			if iconBtn(c, p, IconQuote, 12, false, "Quote reply").Clicked() {
+			if iconBtn(c, p, IconQuote, 12, false, a.tl("Quote reply", "Yanıtı alıntıla")).Clicked() {
 				a.ComposerQuote = truncateSingle(turn.AssistantText, 180)
 			}
-			if iconBtn(c, p, IconCopy, 12, false, "Copy Markdown").Clicked() {
+			if iconBtn(c, p, IconCopy, 12, false, a.tl("Copy Markdown", "Markdown'ı kopyala")).Clicked() {
 				c.WriteClipboard(turn.AssistantText)
-				c.Toast("Copied Markdown response")
+				c.Toast(a.tl("Copied Markdown response", "Markdown yanıtı kopyalandı"))
 			}
-			if iconBtn(c, p, IconRefresh, 12, false, "Regenerate response").Clicked() {
+			if iconBtn(c, p, IconRefresh, 12, false, a.tl("Regenerate response", "Yanıtı yeniden oluştur")).Clicked() {
 				a.Engine.RegenerateTurn(t.ID, turnIdx)
 			}
 
 			// Borderless lightweight `‹ 2/2 ›` version pager (zero heavy box distraction!)
 			if len(turn.Versions) > 1 {
 				ui.Row(c).Height(24).Padding(0, 2).AlignItems(ui.Center).Gap(1).Children(func() {
-					if iconBtn(c, p, IconChevronLeft, 11, false, "Previous version").Clicked() {
+					if iconBtn(c, p, IconChevronLeft, 11, false, a.tl("Previous version", "Önceki sürüm")).Clicked() {
 						a.Engine.SwitchTurnVersion(t.ID, turnIdx, -1)
 					}
 					ui.Textf(c, "%d/%d", turn.ActiveVersion+1, len(turn.Versions)).
 						Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground).SingleLine()
-					if iconBtn(c, p, IconChevronRight, 11, false, "Next version").Clicked() {
+					if iconBtn(c, p, IconChevronRight, 11, false, a.tl("Next version", "Sonraki sürüm")).Clicked() {
 						a.Engine.SwitchTurnVersion(t.ID, turnIdx, 1)
 					}
 				})
 			}
 
 			// Left-click `···` Action Popover Menu (crisp icon-annotated OpenKodo popover — 100% reliable non-zero layout!)
-			moreBtn := iconBtn(c, p, IconMore, 13, moreOpen, "More actions")
+			moreBtn := iconBtn(c, p, IconMore, 13, moreOpen, a.tl("More actions", "Diğer işlemler"))
 			if moreBtn.Clicked() {
 				if moreOpen {
 					a.MoreMenuTurn = -1
@@ -1164,9 +1168,9 @@ func (a *App) renderAssistantActionBar(c *ui.Context, p Palette, t *agent.Thread
 				openFlag := true
 				anchoredPopover(c, p, moreBtn, &openFlag, 236, true, false, func() {
 					ui.Column(c).FillWidth().Padding(5).Gap(1.5).Children(func() {
-						workLbl := "Show Usage & Token Details"
+						workLbl := a.tl("Show Usage & Token Details", "Kullanım ve Token Ayrıntılarını Göster")
 						if a.ExpandedTurnWork[turnIdx] {
-							workLbl = "Hide Usage & Token Details"
+							workLbl = a.tl("Hide Usage & Token Details", "Kullanım ve Token Ayrıntılarını Gizle")
 						}
 						if popoverMenuRow(c, p, IconCpu, workLbl, false).Clicked() {
 							if a.ExpandedTurnWork == nil {
@@ -1175,37 +1179,37 @@ func (a *App) renderAssistantActionBar(c *ui.Context, p Palette, t *agent.Thread
 							a.ExpandedTurnWork[turnIdx] = !a.ExpandedTurnWork[turnIdx]
 							openFlag = false
 						}
-						if popoverMenuRow(c, p, IconCopy, "Copy as Markdown", false).Clicked() {
+						if popoverMenuRow(c, p, IconCopy, a.tl("Copy as Markdown", "Markdown olarak kopyala"), false).Clicked() {
 							c.WriteClipboard(turn.AssistantText)
-							c.Toast("Copied Markdown response")
+							c.Toast(a.tl("Copied Markdown response", "Markdown yanıtı kopyalandı"))
 							openFlag = false
 						}
-						if popoverMenuRow(c, p, IconFileCode, "Copy Plain Text", false).Clicked() {
+						if popoverMenuRow(c, p, IconFileCode, a.tl("Copy Plain Text", "Düz Metin Olarak Kopyala"), false).Clicked() {
 							c.WriteClipboard(stripMarkdownPlain(turn.AssistantText))
-							c.Toast("Copied plain text")
+							c.Toast(a.tl("Copied plain text", "Düz metin kopyalandı"))
 							openFlag = false
 						}
 						ui.Box(c).FillWidth().Height(1).Background(p.Border).MarginY(3)
-						if popoverMenuRow(c, p, IconRollback, "Rollback to Before This Turn…", false).Clicked() {
+						if popoverMenuRow(c, p, IconRollback, a.tl("Rollback to Before This Turn…", "Bu Turdan Öncesine Geri Al…"), false).Clicked() {
 							a.RollbackTurnIdx = turnIdx
 							a.RollbackFilesAndMsgs = true
 							a.RollbackModalOpen = true
 							openFlag = false
 						}
-						if popoverMenuRow(c, p, IconFork, "Fork Conversation Branch", false).Clicked() {
+						if popoverMenuRow(c, p, IconFork, a.tl("Fork Conversation Branch", "Sohbet Dalını Çatalla"), false).Clicked() {
 							if fk := a.Engine.ForkThreadFromTurn(t.ID, turnIdx); fk != nil {
 								a.NavigateToThread(fk.ID)
-								c.Toast("Forked new conversation branch")
+								c.Toast(a.tl("Forked new conversation branch", "Yeni sohbet dalı çatallandı"))
 							}
 							openFlag = false
 						}
-						if popoverMenuRow(c, p, IconLayers, "Inspect Execution Trace…", false).Clicked() {
+						if popoverMenuRow(c, p, IconLayers, a.tl("Inspect Execution Trace…", "Yürütme İzini İncele…"), false).Clicked() {
 							a.TraceModalTurnIdx = turnIdx
 							a.TraceModalOpen = true
 							openFlag = false
 						}
 						ui.Box(c).FillWidth().Height(1).Background(p.Border).MarginY(3)
-						if popoverMenuRow(c, p, IconTrash, "Delete Turn", true).Clicked() {
+						if popoverMenuRow(c, p, IconTrash, a.tl("Delete Turn", "Turu Sil"), true).Clicked() {
 							a.Engine.DeleteTurn(t.ID, turnIdx)
 							openFlag = false
 						}
@@ -1242,15 +1246,15 @@ func (a *App) renderApprovalCard(c *ui.Context, p Palette, t *agent.Thread, pa *
 			ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
 					icCol := p.Question
-					hdrTxt := "Do you want to proceed?"
+					hdrTxt := a.tl("Do you want to proceed?", "Devam etmek istiyor musunuz?")
 					if isRisky {
 						icCol = p.Destructive
-						hdrTxt = "Destructive shell command — confirm carefully"
+						hdrTxt = a.tl("Destructive shell command — confirm carefully", "Yıkıcı kabuk komutu — dikkatle onaylayın")
 					}
 					ui.Icon(c, IconShield).Size(13.5, 13.5).TextColor(icCol)
 					ui.Text(c, hdrTxt).FontSize(13).FontWeight(600).TextColor(p.Foreground)
 				})
-				ui.Text(c, "Shell · "+pa.Scope).Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground).SingleLine()
+				ui.Text(c, a.tl("Shell · "+pa.Scope, "Kabuk · "+pa.Scope)).Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground).SingleLine()
 			})
 
 			// Borderless soft command surface (eliminates 3-layer nested boxes!)
@@ -1287,27 +1291,27 @@ func (a *App) renderApprovalCard(c *ui.Context, p Palette, t *agent.Thread, pa *
 					return r
 				}
 
-				if optRow("1", "Yes, run command", "↵", true).Clicked() {
+				if optRow("1", a.tl("Yes, run command", "Evet, komutu çalıştır"), "↵", true).Clicked() {
 					a.ApprovalFeedbackOpen = false
 					a.Engine.ResolveApprovalDetailed(t.ID, "allow_once", "")
 				}
 				if prefix != "" && !isRisky {
-					if optRow("2", fmt.Sprintf("Yes, and don't ask again for '%s' in this workspace", prefix), "", false).Clicked() {
+					if optRow("2", a.tl(fmt.Sprintf("Yes, and don't ask again for '%s' in this workspace", prefix), fmt.Sprintf("Evet, bu çalışma alanında '%s' için bir daha sorma", prefix)), "", false).Clicked() {
 						a.ApprovalFeedbackOpen = false
 						a.Engine.ResolveApprovalDetailed(t.ID, "allow_always", "")
-						c.Toast("Added '" + prefix + "' to workspace allowlist")
+						c.Toast(a.tl("Added '"+prefix+"' to workspace allowlist", "'"+prefix+"' çalışma alanı izin listesine eklendi"))
 					}
 				}
-				if optRow("3", "No, and tell Kodo what to do differently…", "esc", false).Clicked() {
+				if optRow("3", a.tl("No, and tell Kodo what to do differently…", "Hayır, Kodo'ya farklı ne yapması gerektiğini söyle…"), "esc", false).Clicked() {
 					a.ApprovalFeedbackOpen = !a.ApprovalFeedbackOpen
 				}
 			})
 
 			if a.ApprovalFeedbackOpen {
 				ui.Row(c).FillWidth().Gap(6).Children(func() {
-					in := styledInputFocus(c, p, &a.ApprovalFeedbackDraft, "Tell Kodo how to proceed differently…")
+					in := styledInputFocus(c, p, &a.ApprovalFeedbackDraft, a.tl("Tell Kodo how to proceed differently…", "Kodo'ya farklı nasıl ilerleyeceğini anlat…"))
 					sendDeny := in.Submitted()
-					if dangerBtn(c, p, "Deny & Instruct").Clicked() {
+					if dangerBtn(c, p, a.tl("Deny & Instruct", "Reddet ve Yönlendir")).Clicked() {
 						sendDeny = true
 					}
 					if sendDeny {
@@ -1344,9 +1348,9 @@ func (a *App) renderAskUserCard(c *ui.Context, p Palette, t *agent.Thread, pq *a
 				}
 			}
 			ui.Row(c).FillWidth().Gap(6).Children(func() {
-				in := styledInput(c, p, &a.QuestionCustomDraft, "Or type a custom answer…")
+				in := styledInput(c, p, &a.QuestionCustomDraft, a.tl("Or type a custom answer…", "Veya özel bir yanıt yazın…"))
 				sub := in.Submitted()
-				if primaryBtn(c, p, "Reply").Clicked() {
+				if primaryBtn(c, p, a.tl("Reply", "Yanıtla")).Clicked() {
 					sub = true
 				}
 				if sub && strings.TrimSpace(a.QuestionCustomDraft) != "" {
@@ -1361,13 +1365,13 @@ func (a *App) renderAskUserCard(c *ui.Context, p Palette, t *agent.Thread, pq *a
 // renderRollbackDialog offers Dual-Mode Rollback ("Rollback files and messages" vs "Rollback files only").
 func (a *App) renderRollbackDialog(c *ui.Context, p Palette) {
 	t := a.Engine.ActiveThread()
-	modalShell(c, p, &a.RollbackModalOpen, 460, "Rollback Workspace & Conversation", nil, func() {
+	modalShell(c, p, &a.RollbackModalOpen, 460, a.tl("Rollback Workspace & Conversation", "Çalışma Alanını ve Sohbeti Geri Al"), nil, func() {
 		if t == nil || a.RollbackTurnIdx < 0 || a.RollbackTurnIdx >= len(t.Turns) {
 			a.RollbackModalOpen = false
 			return
 		}
 		turn := t.Turns[a.RollbackTurnIdx]
-		ui.Textf(c, "Restore to pre-Turn #%d snapshot (%s):", a.RollbackTurnIdx+1, firstStr(turn.Snapshot.ID, "baseline")).
+		ui.Textf(c, a.tl("Restore to pre-Turn #%d snapshot (%s):", "Tur #%d öncesi anlık görüntüsüne (%s) geri dön:"), a.RollbackTurnIdx+1, firstStr(turn.Snapshot.ID, "baseline")).
 			FontSize(12.5).TextColor(p.ForegroundSoft).Wrap()
 		ui.Box(c).FillWidth().Padding(7, 10).Radius(7).Background(p.Canvas).Children(func() {
 			ui.Text(c, truncateSingle(turn.UserPrompt, 90)).FontSize(11.5).TextColor(p.MutedForeground)
@@ -1377,19 +1381,19 @@ func (a *App) renderRollbackDialog(c *ui.Context, p Palette) {
 		affected := worktree.PreviewRollbackChanges(t.Workspace, turn.Snapshot)
 		if len(affected) > 0 {
 			ui.Column(c).FillWidth().Padding(8, 10).Radius(8).Background(p.Canvas).Border(1, p.Border).Gap(4).Children(func() {
-				ui.Textf(c, "Affected Workspace Files (%d)", len(affected)).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
+				ui.Textf(c, a.tl("Affected Workspace Files (%d)", "Etkilenen Çalışma Alanı Dosyaları (%d)"), len(affected)).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
 				for i, af := range affected {
 					if i >= 5 {
-						ui.Textf(c, "…and %d more file(s)", len(affected)-5).FontSize(10.5).TextColor(p.Faint)
+						ui.Textf(c, a.tl("…and %d more file(s)", "…ve %d dosya daha"), len(affected)-5).FontSize(10.5).TextColor(p.Faint)
 						break
 					}
-					actLbl := "revert edits"
+					actLbl := a.tl("revert edits", "düzenlemeleri geri al")
 					codeCol := p.Working
 					if af.Status == "D" {
-						actLbl = "remove added file"
+						actLbl = a.tl("remove added file", "eklenen dosyayı kaldır")
 						codeCol = p.Destructive
 					} else if af.Status == "A" {
-						actLbl = "restore deleted file"
+						actLbl = a.tl("restore deleted file", "silinen dosyayı geri getir")
 						codeCol = p.Success
 					}
 					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).Children(func() {
@@ -1453,7 +1457,7 @@ func (a *App) renderRollbackDialog(c *ui.Context, p Palette) {
 					restoredAtts := append([]agent.Attachment(nil), turn.Attachments...)
 					a.RollbackModalOpen = false
 					if err := a.Engine.RollbackToTurn(t.ID, idx, includeMsgs); err != nil {
-						c.Toast("Rollback failed: " + err.Error())
+						c.Toast(a.tl("Rollback failed: ", "Geri alma başarısız: ") + err.Error())
 					} else {
 						if includeMsgs || strings.TrimSpace(a.ComposerText) == "" {
 							a.ComposerText = restoredPrompt
@@ -1474,7 +1478,7 @@ func (a *App) renderRollbackDialog(c *ui.Context, p Palette) {
 
 func (a *App) renderTraceInspectorModal(c *ui.Context, p Palette) {
 	t := a.Engine.ActiveThread()
-	modalShell(c, p, &a.TraceModalOpen, 640, "Execution Trace Inspector", nil, func() {
+	modalShell(c, p, &a.TraceModalOpen, 640, a.tl("Execution Trace Inspector", "Yürütme İzi İnceleyicisi"), nil, func() {
 		if t == nil || a.TraceModalTurnIdx < 0 || a.TraceModalTurnIdx >= len(t.Turns) {
 			a.TraceModalOpen = false
 			return
@@ -1482,15 +1486,15 @@ func (a *App) renderTraceInspectorModal(c *ui.Context, p Palette) {
 		tr := t.Turns[a.TraceModalTurnIdx]
 		ui.Row(c).FillWidth().Padding(8, 12).Radius(8).Background(p.Canvas).Border(1, p.Border).
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-				ui.Textf(c, "Model: %s (%s)", tr.Model, tr.TierLabel).Font(monoFont).FontSize(11.5).FontWeight(600).TextColor(p.Foreground)
-				ui.Textf(c, "TTFT %dms · %s in (%s cached) · %s out", tr.TTFT.Milliseconds(), formatIntCommas(tr.PromptTokens), formatIntCommas(tr.CachedTokens), formatIntCommas(tr.OutputTokens)).
+				ui.Textf(c, a.tl("Model: %s (%s)", "Model: %s (%s)"), tr.Model, tr.TierLabel).Font(monoFont).FontSize(11.5).FontWeight(600).TextColor(p.Foreground)
+				ui.Textf(c, a.tl("TTFT %dms · %s in (%s cached) · %s out", "TTFT %dms · %s giriş (%s önbellek) · %s çıkış"), tr.TTFT.Milliseconds(), formatIntCommas(tr.PromptTokens), formatIntCommas(tr.CachedTokens), formatIntCommas(tr.OutputTokens)).
 					Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
 			})
 
 		ui.Scroll(c).FillWidth().Height(360).Children(func() {
 			ui.Column(c).FillWidth().Gap(8).Children(func() {
 				if len(tr.Traces) == 0 {
-					ui.Text(c, "Direct LLM response (0 tool calls executed in this turn).").FontSize(12).TextColor(p.MutedForeground).Padding(8)
+					ui.Text(c, a.tl("Direct LLM response (0 tool calls executed in this turn).", "Doğrudan LLM yanıtı (bu turda 0 araç çağrısı çalıştırıldı).")).FontSize(12).TextColor(p.MutedForeground).Padding(8)
 				}
 				for idx, step := range tr.Traces {
 					ui.Column(c).FillWidth().Padding(10, 12).Radius(8).Background(p.Canvas).Border(1, p.Border).Gap(5).Children(func() {
@@ -1499,7 +1503,7 @@ func (a *App) renderTraceInspectorModal(c *ui.Context, p Palette) {
 							ui.Text(c, step.Meta).Font(monoFont).FontSize(10.5).TextColor(p.Ember)
 						})
 						if step.RawArgs != "" {
-							ui.Text(c, "Args: "+step.RawArgs).Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground).Wrap().Selectable()
+							ui.Text(c, a.tl("Args: ", "Argümanlar: ")+step.RawArgs).Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground).Wrap().Selectable()
 						}
 						if step.Output != "" {
 							ui.Text(c, truncateSingle(step.Output, 420)).Font(monoFont).FontSize(10.5).TextColor(p.ForegroundSoft).Wrap().Selectable()
@@ -1519,10 +1523,10 @@ func (a *App) renderLightboxModal(c *ui.Context, p Palette) {
 	if t := a.Engine.ActiveThread(); t != nil {
 		ws = t.Workspace
 	}
-	modalShell(c, p, &a.LightboxOpen, 840, firstStr(a.LightboxTitle, "Image Preview"), func() {
-		if toolbarPill(c, p, IconCopy, "Copy Path", false, false).Clicked() {
+	modalShell(c, p, &a.LightboxOpen, 840, firstStr(a.LightboxTitle, a.tl("Image Preview", "Görsel Önizleme")), func() {
+		if toolbarPill(c, p, IconCopy, a.tl("Copy Path", "Yolu Kopyala"), false, false).Clicked() {
 			c.WriteClipboard(a.LightboxSrc)
-			c.Toast("Copied image path")
+			c.Toast(a.tl("Copied image path", "Görsel yolu kopyalandı"))
 		}
 	}, func() {
 		if a.Media != nil {

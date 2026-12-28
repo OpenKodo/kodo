@@ -573,7 +573,7 @@ func (e *Engine) PruneContextItem(threadID, itemID string) (int, string) {
 		}
 	}
 
-	t.LastNotice = fmt.Sprintf("Pruned %s (-%d tokens)", summary, freed)
+	t.LastNotice = e.msg(fmt.Sprintf("Pruned %s (-%d tokens)", summary, freed), fmt.Sprintf("%s kaldırıldı (-%d token)", summary, freed))
 	e.persistLocked()
 	e.mu.Unlock()
 	e.notify()
@@ -625,7 +625,7 @@ func (e *Engine) PruneAllContextImages(threadID string) int {
 		tr.Attachments = nonImg
 	}
 	if removedCount > 0 {
-		t.LastNotice = fmt.Sprintf("Removed %d image(s) from context (-%d tokens)", removedCount, freed)
+		t.LastNotice = e.msg(fmt.Sprintf("Removed %d image(s) from context (-%d tokens)", removedCount, freed), fmt.Sprintf("Bağlamdan %d görsel kaldırıldı (-%d token)", removedCount, freed))
 		e.persistLocked()
 	}
 	e.mu.Unlock()
@@ -663,7 +663,7 @@ func (e *Engine) PruneLargeToolOutputs(threadID string) int {
 		}
 	}
 	if count > 0 {
-		t.LastNotice = fmt.Sprintf("Pruned %d large tool output(s) (-%d tokens)", count, freed)
+		t.LastNotice = e.msg(fmt.Sprintf("Pruned %d large tool output(s) (-%d tokens)", count, freed), fmt.Sprintf("%d büyük araç çıktısı kısaltıldı (-%d token)", count, freed))
 		e.persistLocked()
 	}
 	e.mu.Unlock()

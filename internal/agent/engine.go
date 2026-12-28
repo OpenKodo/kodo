@@ -309,6 +309,58 @@ Principles:
 - Before claiming a fix works, verify with tests or builds via run_shell.
 - Never leak secrets or modify files outside the workspace.`
 
+// turkishSystemDirective is appended to the frozen prefix when the interface
+// language is Turkish, so the whole agent (and every sub-agent) answers in
+// natural, precise Turkish while keeping code, paths and commands verbatim.
+const turkishSystemDirective = `
+
+Turkish language policy (Türkçe dil politikası):
+- Always reply to the user in clear, natural Turkish unless the user explicitly asks for another language.
+- Keep code, identifiers, file paths, shell commands, commit hashes, API names, and error output verbatim in their original form; never translate or rename them.
+- On first mention of an English technical term, write the Turkish explanation and keep the original term in parentheses when useful (e.g. "bağlam (context)").
+- Write summaries, plans, explanations, questions, approvals, and progress notes in Turkish. Turkish suffixes attached to code symbols must use an apostrophe (e.g. "main.go'yu güncelle").
+- Use correct Turkish punctuation and diacritics (ç, ğ, ı, İ, ö, ş, ü). Do not mix English filler sentences into Turkish prose.`
+
+// systemPromptFor returns the frozen system prompt for the selected interface language.
+func (e *Engine) systemPrompt() string {
+	if e != nil && e.Config != nil && e.Config.UI.Language == "tr" {
+		return frozenSystemPrompt + turkishSystemDirective
+	}
+	return frozenSystemPrompt
+}
+
+// syncSystemPromptLocked keeps message[0] in sync with the active language
+// without rebuilding the rest of the conversation. Caller holds e.mu.
+func (e *Engine) syncSystemPromptLocked(t *Thread) {
+	if t == nil {
+		return
+	}
+	want := e.systemPrompt()
+	if len(t.Messages) == 0 {
+		t.Messages = []gateway.Message{{Role: "system", Content: want}}
+		return
+	}
+	if t.Messages[0].Role == "system" && t.Messages[0].Content != want {
+		t.Messages[0].Content = want
+	}
+}
+
+// subagentLanguageInstruction returns the extra language line for sub-agents.
+func (e *Engine) subagentLanguageInstruction() string {
+	if e != nil && e.Config != nil && e.Config.UI.Language == "tr" {
+		return " Yanıtını ve bulgularını Türkçe yaz; dosya yolları, satır numaraları, sembol adları ve komutları olduğu gibi koru."
+	}
+	return ""
+}
+
+// msg returns Turkish when the Turkish UI language is active, otherwise English.
+func (e *Engine) msg(en, tr string) string {
+	if e != nil && e.Config != nil && e.Config.UI.Language == "tr" {
+		return tr
+	}
+	return en
+}
+
 func computeCacheKey(threadID string) string {
 	h := sha256.Sum256([]byte("kodo-v1:" + threadID + ":" + frozenSystemPrompt))
 	return "kodo_" + hex.EncodeToString(h[:8])
@@ -364,7 +416,7 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 				t.Status = StatusIdle
 			}
 			if len(t.Messages) == 0 {
-				t.Messages = []gateway.Message{{Role: "system", Content: frozenSystemPrompt}}
+				t.Messages = []gateway.Message{{Role: "system", Content: e.systemPrompt()}}
 			}
 			t.ChangedFiles, t.AddLines, t.DelLines = worktree.DiffSummary(t.Workspace)
 		}
@@ -395,7 +447,7 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 		ChangedFiles: files,
 		AddLines:     adds,
 		DelLines:     dels,
-		Messages:     []gateway.Message{{Role: "system", Content: frozenSystemPrompt}},
+		Messages:     []gateway.Message{{Role: "system", Content: e.systemPrompt()}},
 		readCache:    tools.NewReadCache(),
 	}
 	if cp, err := worktree.CreatePreTurnSnapshot(cfg.Workspace, "main", "Session baseline", 0, 1); err == nil {
@@ -725,7 +777,7 @@ func (e *Engine) NewThreadInWorkspace(title, workspaceDir string, isolateWorktre
 		ChangedFiles:     files,
 		AddLines:         adds,
 		DelLines:         dels,
-		Messages:         []gateway.Message{{Role: "system", Content: frozenSystemPrompt}},
+		Messages:         []gateway.Message{{Role: "system", Content: e.systemPrompt()}},
 		readCache:        tools.NewReadCache(),
 	}
 	if cp, err := worktree.CreatePreTurnSnapshot(ws, id, "Session baseline", 0, 1); err == nil {
@@ -768,7 +820,7 @@ func (e *Engine) NewSSHThread(title, sshHost, remoteDir string) *Thread {
 		CacheKey:    computeCacheKey(id),
 		ActiveModel: sshSpec.ID,
 		ActiveTier:  sshSpec.Name,
-		Messages:    []gateway.Message{{Role: "system", Content: frozenSystemPrompt}},
+		Messages:    []gateway.Message{{Role: "system", Content: e.systemPrompt()}},
 		readCache:   tools.NewReadCache(),
 	}
 	e.Threads = append([]*Thread{t}, e.Threads...)
@@ -785,10 +837,10 @@ func (e *Engine) NewSSHThread(title, sshHost, remoteDir string) *Thread {
 		if probe.Connected {
 			t.SSHLatencyMS = probe.LatencyMS
 			t.Branch = probe.Branch
-			t.LastNotice = fmt.Sprintf("SSH connected to %s (%dms)", probe.Hostname, probe.LatencyMS)
+			t.LastNotice = e.msg(fmt.Sprintf("SSH connected to %s (%dms)", probe.Hostname, probe.LatencyMS), fmt.Sprintf("%s sunucusuna SSH bağlantısı kuruldu (%dms)", probe.Hostname, probe.LatencyMS))
 		} else {
 			t.Branch = "ssh-error"
-			t.LastNotice = "SSH probe failed: " + probe.Error
+			t.LastNotice = e.msg("SSH probe failed: "+probe.Error, "SSH yoklaması başarısız: "+probe.Error)
 		}
 		e.persistLocked()
 		e.mu.Unlock()
@@ -817,7 +869,7 @@ func (e *Engine) ChangeThreadWorkspace(threadID, newDir string) {
 			t.ChangedFiles, t.AddLines, t.DelLines = worktree.DiffSummary(newDir)
 			t.readCache = tools.NewReadCache()
 			t.UpdatedAt = time.Now()
-			t.LastNotice = "Workspace switched to " + newDir
+			t.LastNotice = e.msg("Workspace switched to "+newDir, "Çalışma alanı şu klasöre geçirildi: "+newDir)
 			e.Config.AddRecentWorkspace(newDir)
 			e.Skills = discoverEnabledSkills(e.Config, newDir)
 			break
@@ -1164,7 +1216,7 @@ func (e *Engine) ClearThread(threadID string) {
 			t.Turns = nil
 			t.Queue = nil
 			t.steerQueue = nil
-			t.Messages = []gateway.Message{{Role: "system", Content: frozenSystemPrompt}}
+			t.Messages = []gateway.Message{{Role: "system", Content: e.systemPrompt()}}
 			t.PendingApproval = nil
 			t.PendingQuestion = nil
 			t.Status = StatusIdle
@@ -1174,7 +1226,7 @@ func (e *Engine) ClearThread(threadID string) {
 			t.TotalDedupSaved = 0
 			t.ConsecutiveFails = 0
 			t.readCache = tools.NewReadCache()
-			t.LastNotice = "Conversation cleared"
+			t.LastNotice = e.msg("Conversation cleared", "Konuşma temizlendi")
 			break
 		}
 	}
@@ -1212,10 +1264,10 @@ func (e *Engine) CreateManualCheckpoint(threadID string) {
 	cp, err := worktree.CreatePreTurnSnapshot(target.Workspace, target.ID, "Manual snapshot", len(target.Turns), len(target.Messages))
 	e.mu.Lock()
 	if err != nil {
-		target.LastNotice = "Checkpoint failed: " + err.Error()
+		target.LastNotice = e.msg("Checkpoint failed: "+err.Error(), "Kontrol noktası oluşturulamadı: "+err.Error())
 	} else {
 		target.Checkpoints = append([]worktree.Checkpoint{cp}, target.Checkpoints...)
-		target.LastNotice = "Saved snapshot " + cp.ID
+		target.LastNotice = e.msg("Saved snapshot "+cp.ID, "Anlık görüntü kaydedildi: "+cp.ID)
 		e.persistLocked()
 	}
 	e.mu.Unlock()
@@ -1330,9 +1382,9 @@ func (e *Engine) MergeWorktree(threadID string) {
 		err := worktree.SquashMergeToMain(repoDir, target.Workspace, target.Branch, "kodo: "+target.Title)
 		e.mu.Lock()
 		if err != nil {
-			target.LastNotice = "Merge failed: " + err.Error()
+			target.LastNotice = e.msg("Merge failed: "+err.Error(), "Birleştirme başarısız: "+err.Error())
 		} else {
-			target.LastNotice = "Squash-merged " + target.Branch + " into main"
+			target.LastNotice = e.msg("Squash-merged "+target.Branch+" into main", target.Branch+" dalı squash-merge ile main dalına birleştirildi")
 			target.Status = StatusDone
 		}
 		e.persistLocked()
@@ -1368,7 +1420,7 @@ func (e *Engine) CancelThread(threadID string) {
 			t.PendingApproval = nil
 			t.PendingQuestion = nil
 			t.LivePhase = ""
-			t.LastNotice = "Stopped by user"
+			t.LastNotice = e.msg("Stopped by user", "Kullanıcı tarafından durduruldu")
 		}
 	}
 	e.mu.Unlock()
@@ -1406,9 +1458,9 @@ func (e *Engine) RollbackCheckpoint(threadID, checkpointID string) {
 	target.AddLines = adds
 	target.DelLines = dels
 	if err != nil {
-		target.LastNotice = "Rollback failed: " + err.Error()
+		target.LastNotice = e.msg("Rollback failed: "+err.Error(), "Geri alma başarısız: "+err.Error())
 	} else {
-		target.LastNotice = "Rolled back files to " + cp.ID
+		target.LastNotice = e.msg("Rolled back files to "+cp.ID, "Dosyalar şu anlık görüntüye geri alındı: "+cp.ID)
 		target.readCache = tools.NewReadCache()
 	}
 	e.persistLocked()
@@ -1461,7 +1513,7 @@ func (e *Engine) RollbackToTurn(threadID string, turnIdx int, includeMessages bo
 	t.DelLines = dels
 	t.readCache = tools.NewReadCache()
 	if rbErr != nil {
-		t.LastNotice = "Rollback failed: " + rbErr.Error()
+		t.LastNotice = e.msg("Rollback failed: "+rbErr.Error(), "Geri alma başarısız: "+rbErr.Error())
 		e.mu.Unlock()
 		e.notify()
 		return rbErr
@@ -1477,9 +1529,9 @@ func (e *Engine) RollbackToTurn(threadID string, turnIdx int, includeMessages bo
 		}
 		t.Messages = append([]gateway.Message(nil), t.Messages[:preCount]...)
 		t.Turns = append([]*Turn(nil), t.Turns[:turnIdx]...)
-		t.LastNotice = fmt.Sprintf("Rolled back files & messages to before Turn %d", turnIdx+1)
+		t.LastNotice = e.msg(fmt.Sprintf("Rolled back files & messages to before Turn %d", turnIdx+1), fmt.Sprintf("Dosyalar ve mesajlar Tur %d öncesine geri alındı", turnIdx+1))
 	} else {
-		t.LastNotice = fmt.Sprintf("Rolled back workspace files to before Turn %d", turnIdx+1)
+		t.LastNotice = e.msg(fmt.Sprintf("Rolled back workspace files to before Turn %d", turnIdx+1), fmt.Sprintf("Çalışma alanı dosyaları Tur %d öncesine geri alındı", turnIdx+1))
 	}
 	t.UpdatedAt = time.Now()
 	e.persistLocked()
@@ -1621,7 +1673,7 @@ func (e *Engine) RegenerateTurn(threadID string, turnIdx int) {
 	t.Status = StatusWorking
 	t.LiveStep = 1
 	t.LiveMaxSteps = 10
-	t.LivePhase = "Regenerating response…"
+	t.LivePhase = e.msg("Regenerating response…", "Yanıt yeniden oluşturuluyor…")
 
 	intent := router.ClassifyIntent(turn.UserPrompt)
 	opts, decision, _ := e.resolveChatOptionsLocked(t, turn.UserPrompt, intent)
@@ -1729,7 +1781,7 @@ func (e *Engine) CompactThread(threadID string) {
 		}
 		if t == nil || len(t.Messages) <= 6 {
 			if t != nil {
-				t.LastNotice = "Context already compact"
+				t.LastNotice = e.msg("Context already compact", "Bağlam zaten sıkıştırılmış")
 			}
 			e.mu.Unlock()
 			e.notify()
@@ -1762,7 +1814,7 @@ func (e *Engine) CompactThread(threadID string) {
 
 		e.mu.Lock()
 		if err != nil {
-			t.LastNotice = "Compact skipped: " + err.Error()
+			t.LastNotice = e.msg("Compact skipped: "+err.Error(), "Sıkıştırma atlandı: "+err.Error())
 		} else if len(t.Messages) > 6 {
 			tail := append([]gateway.Message(nil), t.Messages[len(t.Messages)-4:]...)
 			compacted := make([]gateway.Message, 0, 6)
@@ -1777,7 +1829,7 @@ func (e *Engine) CompactThread(threadID string) {
 			if len(t.Turns) > 0 {
 				t.Turns[len(t.Turns)-1].CompactedSummary = summary
 			}
-			t.LastNotice = fmt.Sprintf("Context compacted via %s (prefix preserved)", opts.Model)
+			t.LastNotice = e.msg(fmt.Sprintf("Context compacted via %s (prefix preserved)", opts.Model), fmt.Sprintf("Bağlam %s ile sıkıştırıldı (önek korundu)", opts.Model))
 			e.persistLocked()
 		}
 		e.mu.Unlock()
@@ -1803,7 +1855,7 @@ func (e *Engine) OptimizeUserPrompt(rawPrompt string, done func(string, error)) 
 		out, err := gw.CompleteQuick(
 			ctx,
 			opts,
-			"Rewrite the user's software engineering prompt to be concise, unambiguous, and directly actionable for an autonomous coding agent. Preserve the user's language (Chinese or English) and exact file/symbol names. Output ONLY the improved prompt text with no quotes or preamble.",
+			"Rewrite the user's software engineering prompt to be concise, unambiguous, and directly actionable for an autonomous coding agent. Preserve the user's language (including Turkish and Chinese; never translate it to another language) and exact file/symbol names. Output ONLY the improved prompt text with no quotes or preamble.",
 			rawPrompt,
 		)
 		if done != nil {
@@ -2047,7 +2099,7 @@ func (e *Engine) SubmitOrQueuePrompt(threadID, prompt string, attachedFiles []st
 		}
 		if e.Config.FollowUpMode == "steer" {
 			t.steerQueue = append(t.steerQueue, qp)
-			t.LastNotice = "Live steer queued for next agent step"
+			t.LastNotice = e.msg("Live steer queued for next agent step", "Canlı yönlendirme bir sonraki ajan adımı için kuyruğa alındı")
 		} else {
 			t.Queue = append(t.Queue, qp)
 		}
@@ -2068,7 +2120,7 @@ func (e *Engine) PromoteQueuedToSteer(threadID, queueID string) {
 				if q.ID == queueID {
 					t.Queue = append(t.Queue[:i], t.Queue[i+1:]...)
 					t.steerQueue = append(t.steerQueue, q)
-					t.LastNotice = "Steering active turn with queued instruction…"
+					t.LastNotice = e.msg("Steering active turn with queued instruction…", "Etkin tur kuyruktaki talimatla yönlendiriliyor…")
 					break
 				}
 			}
@@ -2128,6 +2180,7 @@ func (e *Engine) SubmitPromptFull(threadID, prompt string, attachedFiles []strin
 	ws := t.Workspace
 	host := t.Host
 	turnIdx := len(t.Turns)
+	e.syncSystemPromptLocked(t)
 	preMsgCount := len(t.Messages)
 	e.mu.Unlock()
 
@@ -2154,7 +2207,7 @@ func (e *Engine) SubmitPromptFull(threadID, prompt string, attachedFiles []strin
 	t.LastNotice = ""
 	t.LiveStep = 1
 	t.LiveMaxSteps = 10
-	t.LivePhase = "Routing request…"
+	t.LivePhase = e.msg("Routing request…", "İstek yönlendiriliyor…")
 	t.LiveTPS = 0
 	t.LiveTTFT = 0
 	if len(t.Turns) == 0 && len(prompt) > 0 && (t.Title == "" || t.Title == "New Session" || t.Title == "Workspace Agent" || strings.HasPrefix(t.Title, "Session #")) {
@@ -2324,7 +2377,7 @@ func (e *Engine) RetryTurn(threadID string, turnIdx int) {
 	t.Status = StatusWorking
 	t.LiveStep = 1
 	t.LiveMaxSteps = 35
-	t.LivePhase = "Retrying request…"
+	t.LivePhase = e.msg("Retrying request…", "İstek yeniden deneniyor…")
 	t.LiveTPS = 0
 
 	intent := router.ClassifyIntent(turn.UserPrompt)
@@ -2523,7 +2576,7 @@ func (e *Engine) runLoop(ctx context.Context, t *Thread, turn *Turn, intent stri
 		msgs := append([]gateway.Message(nil), t.Messages...)
 		t.LiveStep = step + 1
 		t.LiveMaxSteps = maxSteps
-		t.LivePhase = fmt.Sprintf("Waiting for %s…", opts.Model)
+		t.LivePhase = e.msg(fmt.Sprintf("Waiting for %s…", opts.Model), fmt.Sprintf("%s yanıtı bekleniyor…", opts.Model))
 		e.mu.Unlock()
 		e.notify()
 
@@ -2540,7 +2593,7 @@ func (e *Engine) runLoop(ctx context.Context, t *Thread, turn *Turn, intent stri
 				if turn.TTFT == 0 {
 					turn.TTFT = ttft
 				}
-				t.LivePhase = fmt.Sprintf("Streaming · TTFT %dms", ttft.Milliseconds())
+				t.LivePhase = e.msg(fmt.Sprintf("Streaming · TTFT %dms", ttft.Milliseconds()), fmt.Sprintf("Akış · İlk belirteç %dms", ttft.Milliseconds()))
 				e.mu.Unlock()
 				e.notify()
 			},
@@ -2559,7 +2612,7 @@ func (e *Engine) runLoop(ctx context.Context, t *Thread, turn *Turn, intent stri
 				if tps > 0 {
 					t.LiveTPS = tps
 					turn.LiveTPS = tps
-					t.LivePhase = fmt.Sprintf("Streaming · TTFT %dms", t.LiveTTFT.Milliseconds())
+					t.LivePhase = e.msg(fmt.Sprintf("Streaming · TTFT %dms", t.LiveTTFT.Milliseconds()), fmt.Sprintf("Akış · İlk belirteç %dms", t.LiveTTFT.Milliseconds()))
 				}
 				e.mu.Unlock()
 				e.notify()
@@ -2576,7 +2629,7 @@ func (e *Engine) runLoop(ctx context.Context, t *Thread, turn *Turn, intent stri
 				if tps > 0 {
 					t.LiveTPS = tps
 				}
-				t.LivePhase = "Thinking…"
+				t.LivePhase = e.msg("Thinking…", "Düşünüyor…")
 				e.mu.Unlock()
 				e.notify()
 			},
@@ -2626,7 +2679,7 @@ func (e *Engine) runLoop(ctx context.Context, t *Thread, turn *Turn, intent stri
 		e.mu.Lock()
 		autonomy := e.Config.AutonomyMode
 		useDedup := e.Config.ReadCacheDedup
-		t.LivePhase = fmt.Sprintf("Step %d/%d · Executing %d tool(s)…", step+1, maxSteps, len(res.ToolCalls))
+		t.LivePhase = e.msg(fmt.Sprintf("Step %d/%d · Executing %d tool(s)…", step+1, maxSteps, len(res.ToolCalls)), fmt.Sprintf("Adım %d/%d · %d araç çalıştırılıyor…", step+1, maxSteps, len(res.ToolCalls)))
 		e.mu.Unlock()
 		e.notify()
 
@@ -2659,7 +2712,7 @@ func (e *Engine) runLoop(ctx context.Context, t *Thread, turn *Turn, intent stri
 				respCh := make(chan string, 1)
 				e.mu.Lock()
 				t.Status = StatusApproval
-				t.LivePhase = "Waiting for user answer…"
+				t.LivePhase = e.msg("Waiting for user answer…", "Kullanıcı yanıtı bekleniyor…")
 				t.PendingQuestion = &PendingQuestion{
 					ID:       tc.ID,
 					Question: qa.Question,
@@ -2704,7 +2757,7 @@ func (e *Engine) runLoop(ctx context.Context, t *Thread, turn *Turn, intent stri
 					prefix := tools.ExtractCommandPrefix(cmdArgs.Command)
 					e.mu.Lock()
 					t.Status = StatusApproval
-					t.LivePhase = "Awaiting command approval…"
+					t.LivePhase = e.msg("Awaiting command approval…", "Komut onayı bekleniyor…")
 					t.PendingApproval = &PendingApproval{
 						ID:          tc.ID,
 						Tool:        tc.Function.Name,
@@ -2825,7 +2878,7 @@ func (e *Engine) runLoop(ctx context.Context, t *Thread, turn *Turn, intent stri
 			} else if tc.Function.Name == "generate_video" {
 				out, relOut, err := e.ExecuteGenerateVideoTool(ctx, t.Workspace, tc.Function.Arguments, func(st string) {
 					e.mu.Lock()
-					t.LivePhase = fmt.Sprintf("Rendering video (%s)…", st)
+					t.LivePhase = e.msg(fmt.Sprintf("Rendering video (%s)…", st), fmt.Sprintf("Video işleniyor (%s)…", st))
 					e.mu.Unlock()
 					e.notify()
 				})
@@ -3018,7 +3071,7 @@ func (e *Engine) runSubagent(ctx context.Context, workspace string, rc *tools.Re
 	subOpts.ReasoningEffort = "off"
 
 	msgs := []gateway.Message{
-		{Role: "system", Content: fmt.Sprintf("You are Kodo Sub-Agent (%s). Inspect the workspace concisely using read-only tools and return exact file paths, line numbers, and findings in <=250 words.", a.Role)},
+		{Role: "system", Content: fmt.Sprintf("You are Kodo Sub-Agent (%s). Inspect the workspace concisely using read-only tools and return exact file paths, line numbers, and findings in <=250 words.%s", a.Role, e.subagentLanguageInstruction())},
 		{Role: "user", Content: a.Task},
 	}
 	roTools := tools.ReadOnlyDefinitions()

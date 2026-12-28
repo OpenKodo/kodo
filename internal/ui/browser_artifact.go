@@ -60,7 +60,7 @@ func (a *App) ensureArtifactWV() *mygo.WebView {
 func (a *App) OpenURL(rawURL string) error {
 	rawURL = strings.TrimSpace(rawURL)
 	if rawURL == "" {
-		return fmt.Errorf("empty URL")
+		return fmt.Errorf("%s", a.tl("empty URL", "boş URL"))
 	}
 	if !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
 		rawURL = "https://" + rawURL
@@ -70,7 +70,7 @@ func (a *App) OpenURL(rawURL string) error {
 	a.OpenDock(DockPreview)
 	wv := a.ensureBrowserWV()
 	if wv == nil {
-		return fmt.Errorf("window not attached")
+		return fmt.Errorf("%s", a.tl("window not attached", "pencere bağlı değil"))
 	}
 	err := wv.Page().LoadURL(rawURL)
 	if a.Engine.OnInvalidate != nil {
@@ -83,7 +83,7 @@ func (a *App) OpenURL(rawURL string) error {
 func (a *App) ReadPageText(ctx context.Context) (string, error) {
 	wv := a.ensureBrowserWV()
 	if wv == nil {
-		return "", fmt.Errorf("browser not initialized")
+		return "", fmt.Errorf("%s", a.tl("browser not initialized", "tarayıcı başlatılmadı"))
 	}
 	val, err := wv.Page().EvalContext(ctx, `JSON.stringify({title: document.title, url: location.href, text: (document.body ? document.body.innerText : '').slice(0, 6000)})`)
 	if err != nil {
@@ -97,7 +97,7 @@ func (a *App) ReadPageText(ctx context.Context) (string, error) {
 func (a *App) CaptureScreenshot(_ context.Context) (string, string, error) {
 	wv := a.ensureBrowserWV()
 	if wv == nil {
-		return "", "", fmt.Errorf("browser not initialized")
+		return "", "", fmt.Errorf("%s", a.tl("browser not initialized", "tarayıcı başlatılmadı"))
 	}
 	pngBytes, err := wv.CapturePage()
 	if err != nil {
@@ -140,29 +140,29 @@ func (a *App) renderMemoryModal(c *ui.Context, p Palette) {
 		return
 	}
 	entries := a.Engine.Memory.List()
-	modalShell(c, p, &a.MemoryModalOpen, 540, fmt.Sprintf("Local Memory (%d)", len(entries)), func() {
+	modalShell(c, p, &a.MemoryModalOpen, 540, a.tl(fmt.Sprintf("Local Memory (%d)", len(entries)), fmt.Sprintf("Yerel Bellek (%d)", len(entries))), func() {
 		ui.Text(c, "~/.kodo/MEMORY.md").Font(monoFont).FontSize(10.5).TextColor(p.Faint)
 	}, func() {
 		ui.Row(c).FillWidth().Gap(6).Children(func() {
 			var in ui.Element
 			ui.Box(c).Grow(1).MinWidth(0).Children(func() {
-				in = styledInput(c, p, &a.NewMemoryText, "Add durable preference or project rule…")
+				in = styledInput(c, p, &a.NewMemoryText, a.tl("Add durable preference or project rule…", "Kalıcı tercih veya proje kuralı ekle…"))
 			})
 			addNow := in.Submitted()
-			if primaryBtn(c, p, "Save").Clicked() {
+			if primaryBtn(c, p, a.tl("Save", "Kaydet")).Clicked() {
 				addNow = true
 			}
 			if addNow && strings.TrimSpace(a.NewMemoryText) != "" {
 				a.Engine.Memory.Add("global", a.NewMemoryText)
 				a.NewMemoryText = ""
-				c.Toast("Saved to local memory")
+				c.Toast(a.tl("Saved to local memory", "Yerel belleğe kaydedildi"))
 			}
 		})
 
 		ui.Scroll(c).FillWidth().Height(280).Children(func() {
 			ui.Column(c).FillWidth().Gap(6).Children(func() {
 				if len(entries) == 0 {
-					ui.Text(c, "No stored memories yet. Kodo also saves memories automatically via save_memory.").
+					ui.Text(c, a.tl("No stored memories yet. Kodo also saves memories automatically via save_memory.", "Henüz kayıtlı bellek yok. Kodo ayrıca save_memory ile bellekleri otomatik kaydeder.")).
 						FontSize(12).TextColor(p.MutedForeground).Padding(8)
 				}
 				for _, e := range entries {
@@ -172,9 +172,9 @@ func (a *App) renderMemoryModal(c *ui.Context, p Palette) {
 								ui.Text(c, e.Scope).Font(monoFont).FontSize(10).TextColor(p.Faint)
 								ui.Text(c, e.Content).FontSize(12).TextColor(p.ForegroundSoft).Wrap()
 							})
-							if ghostBtn(c, p, "Delete").Clicked() {
+							if ghostBtn(c, p, a.tl("Delete", "Sil")).Clicked() {
 								a.Engine.Memory.Delete(e.ID)
-								c.Toast("Deleted memory")
+								c.Toast(a.tl("Deleted memory", "Bellek silindi"))
 							}
 						})
 				}

@@ -720,6 +720,19 @@ func TestWorkbenchCapabilitiesEndToEnd(t *testing.T) {
 	if !tt.HasText("今天想构建或修复什么？") {
 		t.Fatalf("expected Home Hero heading to render in Simplified Chinese!")
 	}
+	// 2b. Switching Interface Language to Türkçe MUST update UI strings live too!
+	app.SettingsOpen = true
+	app.SettingsSection = "general"
+	cfg.UI.Language = "tr"
+	tt.Frame()
+	if !tt.HasText("ETKİLEŞİM VE GÜVENLİK") || !tt.HasText("Arayüz Dili") || !tt.HasText("Mesaj Gönderme Kısayolu") {
+		t.Fatalf("expected Settings UI to switch to Turkish live!")
+	}
+	app.SettingsOpen = false
+	tt.Frame()
+	if !tt.HasText("Nereden başlayalım?") {
+		t.Fatalf("expected Home Hero heading to render in Turkish!")
+	}
 	// Switch back to English for remaining label assertions
 	cfg.UI.Language = "en"
 	tt.Frame()

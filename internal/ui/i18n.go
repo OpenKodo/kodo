@@ -3,19 +3,61 @@ package kodoui
 import (
 	"fmt"
 	"strings"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
-// isZH reports whether the user selected Simplified Chinese ("zh") in Settings -> General.
-func (a *App) isZH() bool {
-	return a != nil && a.Engine != nil && a.Engine.Config != nil && a.Engine.Config.UI.Language == "zh"
+// uiLanguage returns the active interface language code ("en", "zh" or "tr").
+func (a *App) uiLanguage() string {
+	if a == nil || a.Engine == nil || a.Engine.Config == nil {
+		return "en"
+	}
+	return a.Engine.Config.UI.Language
 }
 
-// tr returns zh when Simplified Chinese is active, otherwise en.
+// isZH reports whether the user selected Simplified Chinese ("zh") in Settings -> General.
+func (a *App) isZH() bool { return a.uiLanguage() == "zh" }
+
+// isTR reports whether the user selected Turkish ("tr") in Settings -> General.
+func (a *App) isTR() bool { return a.uiLanguage() == "tr" }
+
+// tr returns the active language's text: Turkish from turkishUI when "tr" is
+// active (falling back to English for missing keys), Simplified Chinese when
+// "zh" is active and a translation is provided, otherwise English.
 func (a *App) tr(en, zh string) string {
-	if a.isZH() && zh != "" {
-		return zh
+	switch a.uiLanguage() {
+	case "tr":
+		if tr, ok := turkishUI[en]; ok && tr != "" {
+			return tr
+		}
+		return en
+	case "zh":
+		if zh != "" {
+			return zh
+		}
+		return en
+	default:
+		return en
+	}
+}
+
+// tl returns the Turkish text when Turkish UI is active, otherwise English.
+// It is used for strings added after the original en/zh catalog.
+func (a *App) tl(en, tr string) string {
+	if a.isTR() && tr != "" {
+		return tr
 	}
 	return en
+}
+
+// upper returns an uppercase label using Turkish casing rules when Turkish is
+// active (so "Güvenlik" becomes "GÜVENLİK", not "GÜVENLIK").
+func (a *App) upper(s string) string {
+	if a.isTR() {
+		return cases.Upper(language.Turkish).String(s)
+	}
+	return strings.ToUpper(s)
 }
 
 // formatIntCommas formats an integer with standard thousands separators (e.g. 84000 -> "84,000").

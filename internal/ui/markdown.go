@@ -11,6 +11,17 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 )
 
+// currentUILanguage mirrors the active UI language for rendering helpers that do
+// not have access to the App instance (set on each Render).
+var currentUILanguage = "en"
+
+func uiText(en, tr string) string {
+	if currentUILanguage == "tr" && tr != "" {
+		return tr
+	}
+	return en
+}
+
 var mdMediaRe = regexp.MustCompile(`^!?\[([^\]]*)\]\(([^)]+)\)$`)
 var gluedStepSentenceRe = regexp.MustCompile(`([a-z]{3,})\.([A-Z][a-z]+ )`)
 
@@ -203,7 +214,7 @@ func renderMarkdownStreamExt(
 			lang := strings.TrimSpace(b.Language)
 			dispLang := lang
 			if dispLang == "" {
-				dispLang = "code"
+				dispLang = uiText("code", "kod")
 			}
 			box := ui.Column(c).FillWidth().Direction(ui.LeftToRight).
 				Background(p.Canvas).Radius(10).AlignSelf(ui.Stretch).Clip()
@@ -217,7 +228,7 @@ func renderMarkdownStreamExt(
 								prevBtn := ui.Row(c).Height(22).Padding(0, 8).Radius(5).Background(p.Card).
 									Border(1, p.Border).AlignItems(ui.Center).Gap(4).Cursor(ui.CursorPointer).Children(func() {
 										ui.Icon(c, IconPlay).Size(9.5, 9.5).TextColor(p.Foreground)
-										ui.Text(c, "Preview").Font(monoFont).FontSize(10).TextColor(p.Foreground)
+										ui.Text(c, uiText("Preview", "Önizleme")).Font(monoFont).FontSize(10).TextColor(p.Foreground)
 									})
 								if prevBtn.Clicked() {
 									onPreview(lang, strings.TrimRight(b.Code(), "\n"))
@@ -262,11 +273,11 @@ func renderMediaBlockExt(c *ui.Context, p Palette, media *MediaCache, workspace,
 		case mediaLoading:
 			ui.Row(c).FillWidth().Padding(14, 16).AlignItems(ui.Center).Gap(8).Children(func() {
 				ui.Spinner(c).Size(14, 14)
-				ui.Text(c, "Loading media: "+label).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
+				ui.Text(c, uiText("Loading media: ", "Medya yükleniyor: ")+label).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
 			})
 		case mediaError:
 			ui.Box(c).FillWidth().Padding(10, 12).Children(func() {
-				ui.Textf(c, "Media unavailable (%s): %s", label, entry.errMsg).Font(monoFont).FontSize(11).TextColor(p.MutedForeground).Wrap()
+				ui.Textf(c, uiText("Media unavailable (%s): %s", "Medya kullanılamıyor (%s): %s"), label, entry.errMsg).Font(monoFont).FontSize(11).TextColor(p.MutedForeground).Wrap()
 			})
 		case mediaBitmap:
 			imgBox := ui.Box(c).FillWidth().Padding(8).Background(p.Background).AlignItems(ui.Center).Cursor(ui.CursorPointer).Children(func() {
@@ -277,8 +288,8 @@ func renderMediaBlockExt(c *ui.Context, p Palette, media *MediaCache, workspace,
 			}
 			ui.Row(c).FillWidth().Padding(5, 10).Background(p.Canvas).BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "IMAGE · "+label).Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
-					ui.Text(c, "Click to zoom · "+filepath.Base(src)).Font(monoFont).FontSize(10).TextColor(p.Faint)
+					ui.Text(c, uiText("IMAGE · ", "GÖRSEL · ")+label).Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
+					ui.Text(c, uiText("Click to zoom · ", "Yakınlaştırmak için tıkla · ")+filepath.Base(src)).Font(monoFont).FontSize(10).TextColor(p.Faint)
 				})
 		case mediaSVG:
 			ui.Box(c).FillWidth().Padding(10).Background(p.Background).AlignItems(ui.Center).Children(func() {
@@ -296,9 +307,9 @@ func renderMediaBlockExt(c *ui.Context, p Palette, media *MediaCache, workspace,
 			ui.Row(c).FillWidth().Padding(6, 10).Background(p.Canvas).BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-						playLbl := "Play"
+						playLbl := uiText("Play", "Oynat")
 						if vp.Playing() {
-							playLbl = "Pause"
+							playLbl = uiText("Pause", "Duraklat")
 						}
 						if ui.Button(c, playLbl).Clicked() {
 							if vp.Playing() {
@@ -307,9 +318,9 @@ func renderMediaBlockExt(c *ui.Context, p Palette, media *MediaCache, workspace,
 								vp.Play()
 							}
 						}
-						muteLbl := "Mute"
+						muteLbl := uiText("Mute", "Sessize Al")
 						if vp.Muted() {
-							muteLbl = "Unmute"
+							muteLbl = uiText("Unmute", "Sesi Aç")
 						}
 						if ui.Button(c, muteLbl).Clicked() {
 							vp.SetMuted(!vp.Muted())
@@ -317,7 +328,7 @@ func renderMediaBlockExt(c *ui.Context, p Palette, media *MediaCache, workspace,
 					})
 					dur := vp.Duration()
 					pos := vp.Position()
-					ui.Text(c, fmt.Sprintf("VIDEO · %s · %s / %s", label, pos.Truncate(1e9), dur.Truncate(1e9))).
+					ui.Text(c, fmt.Sprintf(uiText("VIDEO · %s · %s / %s", "VİDEO · %s · %s / %s"), label, pos.Truncate(1e9), dur.Truncate(1e9))).
 						Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
 				})
 		}

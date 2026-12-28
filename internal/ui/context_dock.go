@@ -13,6 +13,7 @@ type ctxCategoryStyle struct {
 	ID       string
 	Label    string
 	LabelZH  string
+	LabelTR  string
 	Dot      ui.Color
 	TileBg   ui.Color
 	TileLine ui.Color
@@ -23,62 +24,62 @@ func contextCategoryStyles(dark bool) map[string]ctxCategoryStyle {
 	if dark {
 		return map[string]ctxCategoryStyle{
 			"system": {
-				ID: "system", Label: "System prompt", LabelZH: "系统提示词",
+				ID: "system", Label: "System prompt", LabelZH: "系统提示词", LabelTR: "Sistem istemi",
 				Dot: ui.Hex("#a855f7"), TileBg: ui.RGBA(168, 85, 247, 0.16), TileLine: ui.RGBA(168, 85, 247, 0.36), TileText: ui.Hex("#d8b4fe"),
 			},
 			"tools": {
-				ID: "tools", Label: "Tools", LabelZH: "工具声明",
+				ID: "tools", Label: "Tools", LabelZH: "工具声明", LabelTR: "Araçlar",
 				Dot: ui.Hex("#0ea5e9"), TileBg: ui.RGBA(14, 165, 233, 0.16), TileLine: ui.RGBA(14, 165, 233, 0.36), TileText: ui.Hex("#7dd3fc"),
 			},
 			"skills": {
-				ID: "skills", Label: "Skills", LabelZH: "技能索引",
+				ID: "skills", Label: "Skills", LabelZH: "技能索引", LabelTR: "Beceriler",
 				Dot: ui.Hex("#64748b"), TileBg: ui.RGBA(100, 116, 139, 0.20), TileLine: ui.RGBA(148, 163, 184, 0.32), TileText: ui.Hex("#cbd5e1"),
 			},
 			"images": {
-				ID: "images", Label: "Images", LabelZH: "图片视觉",
+				ID: "images", Label: "Images", LabelZH: "图片视觉", LabelTR: "Görseller",
 				Dot: ui.Hex("#10b981"), TileBg: ui.RGBA(16, 185, 129, 0.17), TileLine: ui.RGBA(16, 185, 129, 0.38), TileText: ui.Hex("#6ee7b7"),
 			},
 			"files": {
-				ID: "files", Label: "Files", LabelZH: "引用文件",
+				ID: "files", Label: "Files", LabelZH: "引用文件", LabelTR: "Dosyalar",
 				Dot: ui.Hex("#22c55e"), TileBg: ui.RGBA(34, 197, 94, 0.15), TileLine: ui.RGBA(34, 197, 94, 0.34), TileText: ui.Hex("#86efac"),
 			},
 			"tool_results": {
-				ID: "tool_results", Label: "Tool results", LabelZH: "工具输出",
+				ID: "tool_results", Label: "Tool results", LabelZH: "工具输出", LabelTR: "Araç sonuçları",
 				Dot: ui.Hex("#f97316"), TileBg: ui.RGBA(249, 115, 22, 0.17), TileLine: ui.RGBA(249, 115, 22, 0.38), TileText: ui.Hex("#fdba74"),
 			},
 			"conversation": {
-				ID: "conversation", Label: "Conversation", LabelZH: "对话历史",
+				ID: "conversation", Label: "Conversation", LabelZH: "对话历史", LabelTR: "Konuşma",
 				Dot: ui.Hex("#3b82f6"), TileBg: ui.RGBA(59, 130, 246, 0.17), TileLine: ui.RGBA(59, 130, 246, 0.38), TileText: ui.Hex("#93c5fd"),
 			},
 		}
 	}
 	return map[string]ctxCategoryStyle{
 		"system": {
-			ID: "system", Label: "System prompt", LabelZH: "系统提示词",
+			ID: "system", Label: "System prompt", LabelZH: "系统提示词", LabelTR: "Sistem istemi",
 			Dot: ui.Hex("#8b5cf6"), TileBg: ui.Hex("#f4efff"), TileLine: ui.Hex("#ddd0fb"), TileText: ui.Hex("#5b21b6"),
 		},
 		"tools": {
-			ID: "tools", Label: "Tools", LabelZH: "工具声明",
+			ID: "tools", Label: "Tools", LabelZH: "工具声明", LabelTR: "Araçlar",
 			Dot: ui.Hex("#0284c7"), TileBg: ui.Hex("#e6f4fb"), TileLine: ui.Hex("#bae0f5"), TileText: ui.Hex("#0c4a6e"),
 		},
 		"skills": {
-			ID: "skills", Label: "Skills", LabelZH: "技能索引",
+			ID: "skills", Label: "Skills", LabelZH: "技能索引", LabelTR: "Beceriler",
 			Dot: ui.Hex("#64748b"), TileBg: ui.Hex("#f1f5f9"), TileLine: ui.Hex("#cbd5e1"), TileText: ui.Hex("#334155"),
 		},
 		"images": {
-			ID: "images", Label: "Images", LabelZH: "图片视觉",
+			ID: "images", Label: "Images", LabelZH: "图片视觉", LabelTR: "Görseller",
 			Dot: ui.Hex("#10b981"), TileBg: ui.Hex("#e6f8f1"), TileLine: ui.Hex("#b4ead5"), TileText: ui.Hex("#065f46"),
 		},
 		"files": {
-			ID: "files", Label: "Files", LabelZH: "引用文件",
+			ID: "files", Label: "Files", LabelZH: "引用文件", LabelTR: "Dosyalar",
 			Dot: ui.Hex("#16a34a"), TileBg: ui.Hex("#eaf8ee"), TileLine: ui.Hex("#bce6c8"), TileText: ui.Hex("#166534"),
 		},
 		"tool_results": {
-			ID: "tool_results", Label: "Tool results", LabelZH: "工具输出",
+			ID: "tool_results", Label: "Tool results", LabelZH: "工具输出", LabelTR: "Araç sonuçları",
 			Dot: ui.Hex("#ea580c"), TileBg: ui.Hex("#fff0e5"), TileLine: ui.Hex("#f9cfb0"), TileText: ui.Hex("#9a3412"),
 		},
 		"conversation": {
-			ID: "conversation", Label: "Conversation", LabelZH: "对话历史",
+			ID: "conversation", Label: "Conversation", LabelZH: "对话历史", LabelTR: "Konuşma",
 			Dot: ui.Hex("#2563eb"), TileBg: ui.Hex("#ebf2ff"), TileLine: ui.Hex("#c4d9fc"), TileText: ui.Hex("#1e40af"),
 		},
 	}
@@ -144,14 +145,21 @@ func (a *App) renderDockContextTab(c *ui.Context, p Palette, t *agent.Thread) {
 						ui.Row(c).AlignItems(ui.Baseline).Gap(5).Children(func() {
 							ui.Text(c, formatCompactTokensUpper(rep.UsedTokens)).
 								FontFeatures("tnum").FontSize(23).FontWeight(600).TextColor(p.Foreground).SingleLine()
-							ui.Text(c, fmt.Sprintf("/ %s tokens", formatCompactTokensUpper(rep.WindowTokens))).
+							ui.Text(c, a.tl(fmt.Sprintf("/ %s tokens", formatCompactTokensUpper(rep.WindowTokens)), fmt.Sprintf("/ %s token", formatCompactTokensUpper(rep.WindowTokens)))).
 								FontFeatures("tnum").FontSize(12).TextColor(p.MutedForeground).SingleLine()
 						})
 
-						ui.Text(c, fmt.Sprintf("%.0f%% FULL · ~%s %s",
-							rep.UsedPct,
-							formatIntCommas(rep.HeadroomReqs),
-							a.tr("REQUESTS OF HEADROOM", "轮剩余对话空间"),
+						ui.Text(c, a.tl(
+							fmt.Sprintf("%.0f%% FULL · ~%s %s",
+								rep.UsedPct,
+								formatIntCommas(rep.HeadroomReqs),
+								a.tr("REQUESTS OF HEADROOM", "轮剩余对话空间"),
+							),
+							fmt.Sprintf("%.0f%% DOLU · ~%s %s",
+								rep.UsedPct,
+								formatIntCommas(rep.HeadroomReqs),
+								"KALAN İSTEK",
+							),
 						)).FontFeatures("tnum").FontSize(10).FontWeight(500).TextColor(p.Faint).SingleLine()
 					})
 
@@ -183,9 +191,15 @@ func (a *App) renderDockContextTab(c *ui.Context, p Palette, t *agent.Thread) {
 							}
 						})
 
-						ui.Text(c, fmt.Sprintf("%s CACHED · %s NEW",
-							formatCompactTokensUpper(rep.CachedTokens),
-							formatCompactTokensUpper(rep.NewTokens),
+						ui.Text(c, a.tl(
+							fmt.Sprintf("%s CACHED · %s NEW",
+								formatCompactTokensUpper(rep.CachedTokens),
+								formatCompactTokensUpper(rep.NewTokens),
+							),
+							fmt.Sprintf("%s ÖNBELLEK · %s YENİ",
+								formatCompactTokensUpper(rep.CachedTokens),
+								formatCompactTokensUpper(rep.NewTokens),
+							),
 						)).FontFeatures("tnum").FontSize(10).FontWeight(500).TextColor(p.Faint).SingleLine()
 					})
 				})
@@ -202,7 +216,7 @@ func (a *App) renderDockContextTab(c *ui.Context, p Palette, t *agent.Thread) {
 							continue
 						}
 						st := styles[catID]
-						lbl := a.tr(st.Label, st.LabelZH)
+						lbl := a.tl(st.Label, st.LabelTR)
 						leg := ui.Row(c).AlignItems(ui.Center).Gap(4).Cursor(ui.CursorPointer)
 						leg.Children(func() {
 							ui.Box(c).Size(7, 7).Radius(2).Background(st.Dot)
@@ -231,28 +245,28 @@ func (a *App) renderDockContextTab(c *ui.Context, p Palette, t *agent.Thread) {
 							ui.Text(c, a.tr("Quick Prune:", "定点瘦身:")).FontSize(11).FontWeight(500).TextColor(p.MutedForeground).SingleLine()
 							ui.Row(c).Gap(5).Wrap().Children(func() {
 								if rep.ImageCount > 0 {
-									imgBtnLbl := a.tr(
+									imgBtnLbl := a.tl(
 										fmt.Sprintf("Drop %d Image(s) (-%s)", rep.ImageCount, formatCompactTokensUpper(rep.ImageTokens)),
-										fmt.Sprintf("清理全部 %d 张图片 (-%s)", rep.ImageCount, formatCompactTokensUpper(rep.ImageTokens)),
+										fmt.Sprintf("%d görseli bağlamdan çıkar (-%s)", rep.ImageCount, formatCompactTokensUpper(rep.ImageTokens)),
 									)
 									if toolbarPill(c, p, IconTrash, imgBtnLbl, false, false).Clicked() {
 										freed := a.Engine.PruneAllContextImages(t.ID)
-										c.Toast(a.tr(
+										c.Toast(a.tl(
 											fmt.Sprintf("Removed images (-%s tokens)", formatIntCommas(freed)),
-											fmt.Sprintf("已从上下文移除图片 (-%s tokens)", formatIntCommas(freed)),
+											fmt.Sprintf("Görseller kaldırıldı (-%s token)", formatIntCommas(freed)),
 										))
 									}
 								}
 								if rep.LargeToolCount > 0 {
-									toolLbl := a.tr(
+									toolLbl := a.tl(
 										fmt.Sprintf("Trim %d Large Tool Output(s)", rep.LargeToolCount),
-										fmt.Sprintf("清理 %d 条大体积工具输出", rep.LargeToolCount),
+										fmt.Sprintf("%d büyük araç çıktısını kısalt", rep.LargeToolCount),
 									)
 									if toolbarPill(c, p, IconSliders, toolLbl, false, false).Clicked() {
 										freed := a.Engine.PruneLargeToolOutputs(t.ID)
-										c.Toast(a.tr(
+										c.Toast(a.tl(
 											fmt.Sprintf("Trimmed tool outputs (-%s tokens)", formatIntCommas(freed)),
-											fmt.Sprintf("已清理大体积工具输出 (-%s tokens)", formatIntCommas(freed)),
+											fmt.Sprintf("Araç çıktıları kısaltıldı (-%s token)", formatIntCommas(freed)),
 										))
 									}
 								}
@@ -358,7 +372,7 @@ func (a *App) renderDockContextTab(c *ui.Context, p Palette, t *agent.Thread) {
 							if it.Removable && t != nil {
 								delTip := a.tr("Remove from context", "从上下文中定点移除")
 								delBtn := ui.Box(c).Size(22, 22).Radius(5).AlignItems(ui.Center).Justify(ui.Center).
-									Cursor(ui.CursorPointer).Tooltip(delTip).Label("Prune " + it.Title)
+									Cursor(ui.CursorPointer).Tooltip(delTip).Label(a.tl("Prune "+it.Title, "Kaldır: "+it.Title))
 								if delBtn.Hovered() {
 									delBtn.Background(p.DestructiveBg)
 								}
@@ -372,9 +386,9 @@ func (a *App) renderDockContextTab(c *ui.Context, p Palette, t *agent.Thread) {
 								if delBtn.Clicked() {
 									freed, title := a.Engine.PruneContextItem(t.ID, it.ID)
 									if freed > 0 {
-										c.Toast(a.tr(
+										c.Toast(a.tl(
 											fmt.Sprintf("Removed %s (-%s tok)", title, formatIntCommas(freed)),
-											fmt.Sprintf("已移除 %s (-%s tok)", title, formatIntCommas(freed)),
+											fmt.Sprintf("%s kaldırıldı (-%s tok)", title, formatIntCommas(freed)),
 										))
 									}
 								}
@@ -413,7 +427,7 @@ func (a *App) renderContextTreemap(c *ui.Context, p Palette, rep agent.ContextRe
 		}
 		box := ui.Column(c).Grow(grow).FillHeight().Padding(7, 9).Radius(8).
 			Background(st.TileBg).Border(1, borderCol).Justify(ui.SpaceBetween).Clip().Cursor(ui.CursorPointer).
-			Tooltip(fmt.Sprintf("%s: %s tokens", shortTitle, formatIntCommas(tok)))
+			Tooltip(a.tl(fmt.Sprintf("%s: %s tokens", shortTitle, formatIntCommas(tok)), fmt.Sprintf("%s: %s token", shortTitle, formatIntCommas(tok))))
 		if minW > 0 {
 			box.MinWidth(minW)
 		}
@@ -468,7 +482,7 @@ func (a *App) renderContextTreemap(c *ui.Context, p Palette, rep agent.ContextRe
 				}
 				tile := ui.Column(c).Grow(vGrow).MinHeight(52).FillWidth().Padding(6, 9).Radius(8).
 					Background(st.TileBg).Border(1, borderCol).Justify(ui.SpaceBetween).Clip().Cursor(ui.CursorPointer).
-					Tooltip(fmt.Sprintf("%s: %s tokens", it.title, formatIntCommas(it.tok)))
+					Tooltip(a.tl(fmt.Sprintf("%s: %s tokens", it.title, formatIntCommas(it.tok)), fmt.Sprintf("%s: %s token", it.title, formatIntCommas(it.tok))))
 				tile.Children(func() {
 					ui.Text(c, it.title).FontSize(10.5).FontWeight(600).TextColor(st.TileText).SingleLine()
 					ui.Text(c, formatCompactTokensUpper(it.tok)).FontFeatures("tnum").Font(monoFont).FontSize(9.5).TextColor(st.TileText).Opacity(0.86).SingleLine()
