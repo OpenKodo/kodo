@@ -1,0 +1,181 @@
+name: Release Desktop Clients
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version label for artifacts (e.g. 0.5.0)"
+        required: false
+        default: "0.5.0"
+
+permissions:
+  contents: write
+
+jobs:
+  package-macos:
+    name: Package macOS (.dmg & .zip)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build & Package macOS arm64 + amd64
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          RAW_VER="${GITHUB_REF_NAME#v}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ inputs.version }}" ]]; then
+            RAW_VER="${{ inputs.version }}"
+          fi
+          chmod +x ./scripts/package-macos.sh
+          mkdir -p release-assets
+
+          # 1. Apple Silicon (arm64)
+          VERSION="${RAW_VER}" GOARCH=arm64 BUNDLE_DIR="dist/arm64/Kodo.app" ./scripts/package-macos.sh
+          ditto -c -k --sequesterRsrc --keepParent "dist/arm64/Kodo.app" "release-assets/Kodo-${RAW_VER}-macos-arm64.zip"
+          hdiutil create -volname "Kodo" -srcfolder "dist/arm64/Kodo.app" -ov -format UDZO "release-assets/Kodo-${RAW_VER}-macos-arm64.dmg"
+
+          # 2. Intel (amd64)
+          VERSION="${RAW_VER}" GOARCH=amd64 BUNDLE_DIR="dist/amd64/Kodo.app" ./scripts/package-macos.sh
+          ditto -c -k --sequesterRsrc --keepParent "dist/amd64/Kodo.app" "release-assets/Kodo-${RAW_VER}-macos-amd64.zip"
+          hdiutil create -volname "Kodo" -srcfolder "dist/amd64/Kodo.app" -ov -format UDZO "release-assets/Kodo-${RAW_VER}-macos-amd64.dmg"
+
+          ls -lh release-assets/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kodo-macos
+          path: release-assets/*
+
+  package-linux:
+    name: Package Linux (amd64 & arm64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build & Package Linux amd64 + arm64
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          RAW_VER="${GITHUB_REF_NAME#v}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ inputs.version }}" ]]; then
+            RAW_VER="${{ inputs.version }}"
+          fi
+          mkdir -p release-assets
+
+          GHOSTTY_SO="$(go run ./scripts/resolve-ghostty-lib.go 2>/dev/null || true)"
+
+          for ARCH in amd64 arm64; do
+            STAGE="dist/kodo-${RAW_VER}-linux-${ARCH}"
+            mkdir -p "${STAGE}"
+            GOOS=linux GOARCH="${ARCH}" go build -ldflags="-s -w" -o "${STAGE}/kodo" ./cmd/kodo
+            cp LICENSE README.md assets/icon-1024.png "${STAGE}/"
+            if [[ "${ARCH}" == "amd64" && -n "${GHOSTTY_SO}" && -f "${GHOSTTY_SO}" ]]; then
+              cp -f "${GHOSTTY_SO}" "${STAGE}/$(basename "${GHOSTTY_SO}")"
+            fi
+            printf '%s\n' \
+              "[Desktop Entry]" \
+              "Type=Application" \
+              "Name=Kodo" \
+              "Comment=Native GPU AI Agent IDE" \
+              "Exec=kodo" \
+              "Icon=icon-1024" \
+              "Terminal=false" \
+              "Categories=Development;IDE;" > "${STAGE}/kodo.desktop"
+            tar -C dist -czf "release-assets/kodo-${RAW_VER}-linux-${ARCH}.tar.gz" "kodo-${RAW_VER}-linux-${ARCH}"
+          done
+
+          ls -lh release-assets/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kodo-linux
+          path: release-assets/*
+
+  package-windows:
+    name: Package Windows (amd64 & arm64)
+    runs-on: windows-latest
+    shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build & Package Windows amd64 + arm64
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          RAW_VER="${GITHUB_REF_NAME#v}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ inputs.version }}" ]]; then
+            RAW_VER="${{ inputs.version }}"
+          fi
+          mkdir -p release-assets
+
+          GHOSTTY_DLL="$(go run ./scripts/resolve-ghostty-lib.go 2>/dev/null || true)"
+
+          for ARCH in amd64 arm64; do
+            STAGE="dist/kodo-${RAW_VER}-windows-${ARCH}"
+            mkdir -p "${STAGE}"
+            GOOS=windows GOARCH="${ARCH}" go build -ldflags="-s -w -H=windowsgui" -o "${STAGE}/kodo.exe" ./cmd/kodo
+            cp LICENSE README.md assets/icon-1024.png "${STAGE}/"
+            if [[ "${ARCH}" == "amd64" && -n "${GHOSTTY_DLL}" && -f "${GHOSTTY_DLL}" ]]; then
+              cp -f "${GHOSTTY_DLL}" "${STAGE}/$(basename "${GHOSTTY_DLL}")"
+            fi
+            if command -v 7z >/dev/null 2>&1; then
+              (cd dist && 7z a -tzip "../release-assets/kodo-${RAW_VER}-windows-${ARCH}.zip" "kodo-${RAW_VER}-windows-${ARCH}" >/dev/null)
+            else
+              powershell.exe -NoProfile -Command "Compress-Archive -Path 'dist/kodo-${RAW_VER}-windows-${ARCH}' -DestinationPath 'release-assets/kodo-${RAW_VER}-windows-${ARCH}.zip' -Force"
+            fi
+          done
+
+          ls -lh release-assets/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kodo-windows
+          path: release-assets/*
+
+  publish-release:
+    name: Generate Checksums & Publish GitHub Release
+    needs: [package-macos, package-linux, package-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload unified release bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kodo-all-platforms-release
+          path: artifacts/*
+
+      - name: Publish GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*

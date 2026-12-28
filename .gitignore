@@ -1,0 +1,24 @@
+# Build outputs & packaged bundles
+bin/
+dist/
+
+# Go test & coverage artifacts
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# Local secrets & environment variables
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# OS & editor metadata
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

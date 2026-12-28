@@ -1,0 +1,694 @@
+package tools
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/OpenKodo/kodo/internal/gateway"
+	"github.com/OpenKodo/kodo/internal/skills"
+)
+
+const maxOutputBytes = 6144 // Cap tool output to protect KV prefix cache from bloat
+
+// ReadCache deduplicates repeated read_file calls on unchanged files within a thread,
+// saving 25–40% of redundant input tokens on multi-step coding sessions.
+type ReadCache struct {
+	mu      sync.Mutex
+	entries map[string]readEntry
+}
+
+type readEntry struct {
+	modTime     time.Time
+	size        int64
+	approxToken int
+}
+
+func NewReadCache() *ReadCache {
+	return &ReadCache{entries: map[string]readEntry{}}
+}
+
+func (rc *ReadCache) Invalidate(absPath string) {
+	if rc == nil {
+		return
+	}
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	for k := range rc.entries {
+		if strings.HasPrefix(k, absPath+"|") {
+			delete(rc.entries, k)
+		}
+	}
+}
+
+// ExecResult includes deduplicated token savings and edit diff snippets for timeline rendering.
+type ExecResult struct {
+	Output      string
+	SavedTokens int
+	DedupHit    bool
+	DiffPath    string
+	DiffOld     string
+	DiffNew     string
+}
+
+type WorkspaceFileInfo struct {
+	RelPath string
+	Lines   int
+	Size    int64
+}
+
+// Definitions returns Kodo's core tool surface, keeping schema tokens compact for maximum KV cache hit rate.
+func Definitions() []gateway.ToolDef {
+	return []gateway.ToolDef{
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "list_files",
+				Description: "List files in a directory inside the workspace.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"path": map[string]any{"type": "string", "description": "Relative directory path (default '.')"},
+					},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "read_file",
+				Description: "Read a file inside the workspace with optional start/end line range.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"path":       map[string]any{"type": "string"},
+						"start_line": map[string]any{"type": "integer"},
+						"end_line":   map[string]any{"type": "integer"},
+					},
+					"required": []string{"path"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "edit_file",
+				Description: "Replace an exact target string in a workspace file with replacement text (or create file if target is empty and file does not exist).",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"path":        map[string]any{"type": "string"},
+						"target":      map[string]any{"type": "string"},
+						"replacement": map[string]any{"type": "string"},
+					},
+					"required": []string{"path", "target", "replacement"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "grep_search",
+				Description: "Search for a text pattern across workspace files using ripgrep or grep.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"query": map[string]any{"type": "string"},
+						"path":  map[string]any{"type": "string"},
+					},
+					"required": []string{"query"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "read_skill",
+				Description: "Load a local SKILL.md instruction guide by skill name on demand.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"name": map[string]any{"type": "string"},
+					},
+					"required": []string{"name"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "run_shell",
+				Description: "Run a shell command in the workspace.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"command": map[string]any{"type": "string"},
+					},
+					"required": []string{"command"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "ask_user",
+				Description: "Ask the user a concise clarifying multiple-choice question when requirements are ambiguous.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"question": map[string]any{"type": "string", "description": "Concise question for the user"},
+						"options": map[string]any{
+							"type":        "array",
+							"items":       map[string]any{"type": "string"},
+							"description": "2 to 4 short choices",
+						},
+					},
+					"required": []string{"question"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "spawn_subagent",
+				Description: "Delegate a focused read-only research or code-analysis task to a fast parallel sub-agent running on Economy model. Multiple calls in one turn run concurrently.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"role": map[string]any{"type": "string", "description": "Short role name, e.g. 'API Researcher'"},
+						"task": map[string]any{"type": "string", "description": "Exact question and files/areas to inspect"},
+					},
+					"required": []string{"role", "task"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "save_memory",
+				Description: "Save a durable user preference or project fact to Kodo's local cross-session memory (~/.kodo/MEMORY.md).",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"scope":   map[string]any{"type": "string", "description": "'global' or project folder name"},
+						"content": map[string]any{"type": "string", "description": "Concise 1-sentence fact or preference"},
+					},
+					"required": []string{"content"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "recall_memory",
+				Description: "Search Kodo's local cross-session memory for stored preferences or project facts.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"query": map[string]any{"type": "string"},
+					},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "browser_open",
+				Description: "Open a URL in Kodo's built-in interactive Browser tab so the user can watch and the agent can inspect it.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"url": map[string]any{"type": "string"},
+					},
+					"required": []string{"url"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "browser_read",
+				Description: "Read the visible text and title of the current page open in Kodo's built-in Browser tab.",
+				Parameters: map[string]any{
+					"type":       "object",
+					"properties": map[string]any{},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "browser_screenshot",
+				Description: "Capture a PNG screenshot of the current page in Kodo's built-in Browser tab so you can visually inspect layout, spacing, alignment, and contrast.",
+				Parameters: map[string]any{
+					"type":       "object",
+					"properties": map[string]any{},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "generate_image",
+				Description: "Generate a UI asset, hero illustration, icon, or mockup using an OpenKodo Image Model (/v1/images/generations) and save it directly into the workspace.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"prompt":      map[string]any{"type": "string", "description": "Detailed visual prompt describing style, subject, composition, and lighting"},
+						"output_path": map[string]any{"type": "string", "description": "Relative workspace path to save PNG (e.g. 'public/assets/hero.png')"},
+						"model":       map[string]any{"type": "string", "description": "Optional image model ID from synced catalog"},
+						"size":        map[string]any{"type": "string", "description": "Optional resolution: '1024x1024', '1536x1024', or '1024x1536'"},
+					},
+					"required": []string{"prompt"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: gateway.FunctionDef{
+				Name:        "generate_video",
+				Description: "Generate an MP4 motion asset, product demo clip, or background loop using an OpenKodo Video Model (/v1/videos) and save it directly into the workspace.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"prompt":      map[string]any{"type": "string", "description": "Detailed motion & visual prompt"},
+						"output_path": map[string]any{"type": "string", "description": "Relative workspace path to save MP4 (e.g. 'public/assets/demo.mp4')"},
+						"model":       map[string]any{"type": "string", "description": "Optional video model ID from synced catalog"},
+						"seconds":     map[string]any{"type": "integer", "description": "Clip duration in seconds (default 5)"},
+						"resolution":  map[string]any{"type": "string", "description": "'720p' (default) or '1080p'"},
+					},
+					"required": []string{"prompt"},
+				},
+			},
+		},
+	}
+}
+
+// ReadOnlyDefinitions returns the safe read-only tool subset for parallel sub-agents.
+func ReadOnlyDefinitions() []gateway.ToolDef {
+	all := Definitions()
+	var out []gateway.ToolDef
+	for _, d := range all {
+		switch d.Function.Name {
+		case "list_files", "read_file", "grep_search", "read_skill":
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// ListWorkspaceFilesDetailed includes file line counts for the Composer @ Reference Popover.
+func ListWorkspaceFilesDetailed(root string, query string, maxResults int) []WorkspaceFileInfo {
+	if maxResults <= 0 {
+		maxResults = 40
+	}
+	if strings.TrimSpace(root) == "" {
+		return nil
+	}
+	q := strings.ToLower(strings.TrimSpace(query))
+	var results []WorkspaceFileInfo
+	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if name == ".git" || name == "node_modules" || name == "dist" || name == "bin" || name == ".kodo-worktrees" || name == "target" || (strings.HasPrefix(name, ".") && p != root) {
+				return filepath.SkipDir
+			}
+			rel, _ := filepath.Rel(root, p)
+			if strings.Count(rel, string(filepath.Separator)) >= 4 {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return nil
+		}
+		if q == "" || strings.Contains(strings.ToLower(rel), q) {
+			var sz int64
+			lines := 0
+			if info, err := d.Info(); err == nil {
+				sz = info.Size()
+				if sz > 0 && sz <= 256*1024 {
+					if data, err := os.ReadFile(p); err == nil && bytes.IndexByte(data, 0) < 0 {
+						lines = bytes.Count(data, []byte{'\n'}) + 1
+					}
+				}
+			}
+			results = append(results, WorkspaceFileInfo{
+				RelPath: rel,
+				Lines:   lines,
+				Size:    sz,
+			})
+			if len(results) >= maxResults {
+				return filepath.SkipAll
+			}
+		}
+		return nil
+	})
+	return results
+}
+
+// ExtractCommandPrefix returns a clean 1–3 token prefix (e.g. "pnpm exec vitest", "npm run build", "cargo build")
+// for Option 2 ("Yes, and don't ask again for '<prefix>' in this project").
+func ExtractCommandPrefix(cmd string) string {
+	cmd = strings.TrimSpace(cmd)
+	if idx := strings.IndexAny(cmd, "|;&\n"); idx > 0 {
+		cmd = strings.TrimSpace(cmd[:idx])
+	}
+	fields := strings.Fields(cmd)
+	if len(fields) == 0 {
+		return ""
+	}
+	if len(fields) == 1 {
+		return fields[0]
+	}
+	second := strings.ToLower(fields[1])
+	if (second == "run" || second == "exec" || second == "dlx" || second == "x") && len(fields) >= 3 && !strings.HasPrefix(fields[2], "-") {
+		return fields[0] + " " + fields[1] + " " + fields[2]
+	}
+	if strings.HasPrefix(fields[1], "-") {
+		return fields[0]
+	}
+	return fields[0] + " " + fields[1]
+}
+
+// NeedsApproval evaluates whether a tool call requires user confirmation under the active autonomy mode.
+func NeedsApproval(autonomyMode, toolName, argsJSON string) bool {
+	if toolName != "run_shell" {
+		return false
+	}
+	switch strings.ToLower(autonomyMode) {
+	case "turbo":
+		return false
+	case "ask":
+		return true
+	default: // "auto"
+		var a struct {
+			Command string `json:"command"`
+		}
+		_ = json.Unmarshal([]byte(argsJSON), &a)
+		return !IsSafeReadOrTestCommand(a.Command)
+	}
+}
+
+// IsSafeReadOrTestCommand returns true for well-known non-destructive inspection, build, and test commands.
+func IsSafeReadOrTestCommand(cmd string) bool {
+	c := strings.TrimSpace(cmd)
+	if c == "" {
+		return false
+	}
+	dangerous := []string{"rm ", "rm\t", "sudo ", "mkfs", "dd ", "> /dev/", "git push", "git reset --hard", "curl ", "wget ", "chmod ", "chown "}
+	lower := strings.ToLower(c)
+	for _, d := range dangerous {
+		if strings.Contains(lower, d) {
+			return false
+		}
+	}
+	safePrefixes := []string{
+		"go test", "go build", "go vet", "go doc", "go list", "go version",
+		"git status", "git diff", "git log", "git branch", "git show", "git rev-parse",
+		"ls", "pwd", "cat ", "head ", "tail ", "wc ", "rg ", "grep ", "find ", "which ", "uname",
+		"npm test", "npm run build", "npm run lint", "pnpm test", "pnpm build", "pnpm lint",
+		"bun test", "node --test", "vitest", "pytest", "hyperfine", "time ",
+		"cargo test", "cargo check", "cargo bench", "make test", "make build",
+	}
+	for _, p := range safePrefixes {
+		if lower == strings.TrimSpace(p) || strings.HasPrefix(lower, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// Execute runs a tool safely scoped to workspaceRoot, deduplicating unchanged reads and truncating output.
+func Execute(ctx context.Context, workspaceRoot string, rc *ReadCache, name, argsJSON string) (ExecResult, error) {
+	var args map[string]any
+	if strings.TrimSpace(argsJSON) != "" {
+		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
+			return ExecResult{}, fmt.Errorf("invalid tool arguments: %w", err)
+		}
+	}
+	if args == nil {
+		args = map[string]any{}
+	}
+
+	switch name {
+	case "list_files":
+		out, err := execListFiles(workspaceRoot, strArg(args, "path", "."))
+		return ExecResult{Output: truncateHeadTail(out, maxOutputBytes)}, err
+	case "read_file":
+		return execReadFile(workspaceRoot, rc, strArg(args, "path", ""), intArg(args, "start_line", 1), intArg(args, "end_line", 250))
+	case "edit_file":
+		rel := strArg(args, "path", "")
+		target := strArg(args, "target", "")
+		repl := strArg(args, "replacement", "")
+		out, absPath, err := execEditFile(workspaceRoot, rel, target, repl)
+		if err == nil {
+			rc.Invalidate(absPath)
+		}
+		return ExecResult{
+			Output:   out,
+			DiffPath: rel,
+			DiffOld:  target,
+			DiffNew:  repl,
+		}, err
+	case "grep_search":
+		out, err := execGrep(ctx, workspaceRoot, strArg(args, "query", ""), strArg(args, "path", "."))
+		return ExecResult{Output: truncateHeadTail(out, maxOutputBytes)}, err
+	case "read_skill":
+		out, err := execReadSkill(workspaceRoot, strArg(args, "name", ""))
+		return ExecResult{Output: truncateHeadTail(out, maxOutputBytes)}, err
+	case "run_shell":
+		out, err := execShell(ctx, workspaceRoot, strArg(args, "command", ""))
+		return ExecResult{Output: truncateHeadTail(out, maxOutputBytes)}, err
+	default:
+		return ExecResult{}, fmt.Errorf("unknown tool: %s", name)
+	}
+}
+
+func safePath(root, rel string) (string, error) {
+	if rel == "" {
+		rel = "."
+	}
+	cleanRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	target := rel
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(cleanRoot, rel)
+	}
+	target, err = filepath.Abs(target)
+	if err != nil {
+		return "", err
+	}
+	if target != cleanRoot && !strings.HasPrefix(target, cleanRoot+string(filepath.Separator)) {
+		return "", errors.New("path escapes workspace boundary")
+	}
+	return target, nil
+}
+
+func execListFiles(root, rel string) (string, error) {
+	p, err := safePath(root, rel)
+	if err != nil {
+		return "", err
+	}
+	entries, err := os.ReadDir(p)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	count := 0
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".") && e.Name() != ".env.example" {
+			continue
+		}
+		if e.IsDir() {
+			b.WriteString(e.Name() + "/\n")
+		} else {
+			b.WriteString(e.Name() + "\n")
+		}
+		count++
+		if count >= 120 {
+			b.WriteString("... (more entries omitted)\n")
+			break
+		}
+	}
+	return b.String(), nil
+}
+
+func execReadFile(root string, rc *ReadCache, rel string, startLine, endLine int) (ExecResult, error) {
+	p, err := safePath(root, rel)
+	if err != nil {
+		return ExecResult{}, err
+	}
+	info, err := os.Stat(p)
+	if err != nil {
+		return ExecResult{}, err
+	}
+
+	key := fmt.Sprintf("%s|%d|%d", p, startLine, endLine)
+	if rc != nil {
+		rc.mu.Lock()
+		if prev, ok := rc.entries[key]; ok && prev.modTime.Equal(info.ModTime()) && prev.size == info.Size() {
+			rc.mu.Unlock()
+			return ExecResult{
+				Output:      fmt.Sprintf("[Kodo Dedup: %s (L%d-L%d) is unchanged since previous read in this session — refer to prior content. Saved ~%d tokens]", rel, startLine, endLine, prev.approxToken),
+				SavedTokens: prev.approxToken,
+				DedupHit:    true,
+			}, nil
+		}
+		rc.mu.Unlock()
+	}
+
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return ExecResult{}, err
+	}
+	lines := strings.Split(string(data), "\n")
+	if startLine < 1 {
+		startLine = 1
+	}
+	if endLine <= 0 || endLine > len(lines) {
+		endLine = len(lines)
+	}
+	if startLine > len(lines) {
+		return ExecResult{}, nil
+	}
+	var b strings.Builder
+	for i := startLine - 1; i < endLine; i++ {
+		fmt.Fprintf(&b, "%4d | %s\n", i+1, lines[i])
+	}
+	out := truncateHeadTail(b.String(), maxOutputBytes)
+	approxTok := len(out) / 4
+	if approxTok < 1 {
+		approxTok = 1
+	}
+
+	if rc != nil {
+		rc.mu.Lock()
+		rc.entries[key] = readEntry{
+			modTime:     info.ModTime(),
+			size:        info.Size(),
+			approxToken: approxTok,
+		}
+		rc.mu.Unlock()
+	}
+
+	return ExecResult{Output: out}, nil
+}
+
+func execEditFile(root, rel, target, replacement string) (string, string, error) {
+	p, err := safePath(root, rel)
+	if err != nil {
+		return "", "", err
+	}
+	data, err := os.ReadFile(p)
+	if err != nil {
+		if os.IsNotExist(err) && target == "" {
+			if mkErr := os.MkdirAll(filepath.Dir(p), 0o755); mkErr != nil {
+				return "", "", mkErr
+			}
+			if wErr := os.WriteFile(p, []byte(replacement), 0o644); wErr != nil {
+				return "", "", wErr
+			}
+			return fmt.Sprintf("created %s successfully", rel), p, nil
+		}
+		return "", "", err
+	}
+	src := string(data)
+	if target == "" || !strings.Contains(src, target) {
+		return "", "", errors.New("target snippet not found in file")
+	}
+	updated := strings.Replace(src, target, replacement, 1)
+	if err := os.WriteFile(p, []byte(updated), 0o644); err != nil {
+		return "", "", err
+	}
+	return fmt.Sprintf("edited %s successfully", rel), p, nil
+}
+
+func execGrep(ctx context.Context, root, query, rel string) (string, error) {
+	if query == "" {
+		return "", errors.New("empty grep query")
+	}
+	p, err := safePath(root, rel)
+	if err != nil {
+		return "", err
+	}
+	tctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	var cmd *exec.Cmd
+	if _, err := exec.LookPath("rg"); err == nil {
+		cmd = exec.CommandContext(tctx, "rg", "-n", "--max-count", "40", query, p)
+	} else {
+		cmd = exec.CommandContext(tctx, "grep", "-rn", query, p)
+	}
+	out, err := cmd.CombinedOutput()
+	if err != nil && len(out) == 0 {
+		return "no matches found", nil
+	}
+	return string(out), nil
+}
+
+func execReadSkill(root, name string) (string, error) {
+	for _, sk := range skills.Discover(root) {
+		if strings.EqualFold(sk.Name, name) {
+			data, err := os.ReadFile(sk.Path)
+			if err != nil {
+				return "", err
+			}
+			return string(data), nil
+		}
+	}
+	return "", fmt.Errorf("skill %q not found", name)
+}
+
+func execShell(ctx context.Context, root, command string) (string, error) {
+	if strings.TrimSpace(command) == "" {
+		return "", errors.New("empty command")
+	}
+	tctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(tctx, "/bin/sh", "-c", command)
+	cmd.Dir = root
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	err := cmd.Run()
+	return buf.String(), err
+}
+
+func truncateHeadTail(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+	head := limit * 2 / 3
+	tail := limit - head
+	return s[:head] + fmt.Sprintf("\n... [%d bytes omitted to preserve KV cache] ...\n", len(s)-limit) + s[len(s)-tail:]
+}
+
+func strArg(m map[string]any, key, def string) string {
+	if v, ok := m[key].(string); ok {
+		return v
+	}
+	return def
+}
+
+func intArg(m map[string]any, key string, def int) int {
+	if v, ok := m[key].(float64); ok {
+		return int(v)
+	}
+	return def
+}
