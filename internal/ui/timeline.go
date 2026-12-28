@@ -1291,7 +1291,7 @@ func (a *App) renderApprovalCard(c *ui.Context, p Palette, t *agent.Thread, pa *
 					a.ApprovalFeedbackOpen = false
 					a.Engine.ResolveApprovalDetailed(t.ID, "allow_once", "")
 				}
-				if prefix != "" && !isRisky {
+				if prefix != "" && !isRisky && !strings.EqualFold(a.Engine.Config.AutonomyMode, "ask") {
 					if optRow("2", fmt.Sprintf("Yes, and don't ask again for '%s' in this workspace", prefix), "", false).Clicked() {
 						a.ApprovalFeedbackOpen = false
 						a.Engine.ResolveApprovalDetailed(t.ID, "allow_always", "")

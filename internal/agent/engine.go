@@ -330,11 +330,6 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 		OnInvalidate:  onInvalidate,
 	}
 
-	go func() {
-		e.MCP.LoadAndConnect(context.Background(), cfg.Workspace)
-		e.notify()
-	}()
-
 	now := time.Now()
 	var saved persistedState
 	if err := st.Load(&saved); err == nil && len(saved.Threads) > 0 {
@@ -373,6 +368,7 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 		if e.ActiveID == "" {
 			e.ActiveID = e.Threads[0].ID
 		}
+		go e.ReconnectMCP(context.Background())
 		return e
 	}
 
@@ -404,6 +400,7 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 
 	e.Threads = []*Thread{mainThread}
 	e.ActiveID = mainThread.ID
+	go e.ReconnectMCP(context.Background())
 	return e
 }
 
@@ -826,6 +823,32 @@ func (e *Engine) ChangeThreadWorkspace(threadID, newDir string) {
 	_ = e.Config.Save()
 	e.persistLocked()
 	e.mu.Unlock()
+	go e.ReconnectMCP(context.Background())
+	e.notify()
+}
+
+// ReconnectMCP reloads global ~/.kodo/mcp.json servers and connects workspace-local <workspace>/.mcp.json
+// servers ONLY when the user has explicitly trusted the workspace.
+func (e *Engine) ReconnectMCP(ctx context.Context) {
+	if e == nil || e.MCP == nil || e.Config == nil {
+		return
+	}
+	e.mu.RLock()
+	ws := e.Config.Workspace
+	if cur := e.activeThreadLocked(); cur != nil && strings.TrimSpace(cur.Workspace) != "" {
+		ws = cur.Workspace
+	}
+	trusted := e.Config.IsWorkspaceTrusted(ws)
+	e.mu.RUnlock()
+
+	e.MCP.LoadAndConnectWithTrust(ctx, ws, trusted)
+	if !trusted && e.MCP.HasUntrustedWorkspaceServers() {
+		e.mu.Lock()
+		if cur := e.activeThreadLocked(); cur != nil && cur.LastNotice == "" {
+			cur.LastNotice = "Security: blocked untrusted .mcp.json in workspace (review in Settings → MCP Servers)"
+		}
+		e.mu.Unlock()
+	}
 	e.notify()
 }
 
@@ -2695,9 +2718,13 @@ func (e *Engine) runLoop(ctx context.Context, t *Thread, turn *Turn, intent stri
 				}
 				_ = json.Unmarshal([]byte(tc.Function.Arguments), &cmdArgs)
 
-				e.mu.RLock()
-				allowed := e.Config.IsCommandAllowed(t.Workspace, cmdArgs.Command)
-				e.mu.RUnlock()
+				// In explicit "ask" mode, every shell command MUST prompt for human confirmation without allowlist bypass.
+				allowed := false
+				if !strings.EqualFold(autonomy, "ask") {
+					e.mu.RLock()
+					allowed = e.Config.IsCommandAllowed(t.Workspace, cmdArgs.Command)
+					e.mu.RUnlock()
+				}
 
 				if !allowed {
 					respCh := make(chan ApprovalDecision, 1)

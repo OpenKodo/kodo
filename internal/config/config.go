@@ -167,6 +167,7 @@ type Config struct {
 	// Projects, Worktrees & SSH
 	AutoWorktree         bool                `json:"auto_worktree"`
 	RecentWorkspaces     []string            `json:"recent_workspaces,omitempty"`
+	TrustedWorkspaces    []string            `json:"trusted_workspaces,omitempty"`
 	SSHHosts             []SSHHostConfig     `json:"ssh_hosts,omitempty"`
 	SafeCommandAllowlist []string            `json:"safe_command_allowlist,omitempty"`
 	WorkspaceAllowlist   map[string][]string `json:"workspace_allowlist,omitempty"`
@@ -463,14 +464,14 @@ func LoadFromPath(path string) *Config {
 	cfg := Default()
 	data, err := os.ReadFile(path)
 	if err == nil {
+		_ = os.Chmod(path, 0o600)
 		_ = json.Unmarshal(data, cfg)
+		cfg.resolveSecretsFromKeychain()
 	}
 	healed := cfg.healDeadLoopbackAndTempPaths()
 	cfg.Normalize()
 	if healed && err == nil {
-		if out, merr := json.MarshalIndent(cfg, "", "  "); merr == nil {
-			_ = os.WriteFile(path, out, 0o600)
-		}
+		_ = cfg.SaveToPath(path)
 	}
 	return cfg
 }
@@ -790,6 +791,11 @@ func (c *Config) SignOutOpenKodo() {
 			c.Providers[i].APIKey = ""
 		}
 	}
+	st := activeSecretStore()
+	if st.Available() {
+		_ = st.Delete("primary")
+		_ = st.Delete("provider:openkodo")
+	}
 }
 
 // IsOpenKodoSignedIn reports whether an active non-expired OpenKodo credential is present.
@@ -993,21 +999,71 @@ func (c *Config) AddRecentWorkspace(ws string) {
 	c.RecentWorkspaces = next
 }
 
-func (c *Config) IsCommandAllowed(workspace, cmd string) bool {
-	trimmed := strings.ToLower(strings.TrimSpace(cmd))
-	if trimmed == "" {
+// CanonicalWorkspacePath resolves workspace paths consistently (including symlinks where present)
+// so workspace trust and allowlist lookups cannot be confused by path aliases.
+func CanonicalWorkspacePath(ws string) string {
+	ws = strings.TrimSpace(ws)
+	if ws == "" {
+		return ""
+	}
+	abs, err := filepath.Abs(ws)
+	if err != nil {
+		return filepath.Clean(ws)
+	}
+	if real, err := filepath.EvalSymlinks(abs); err == nil && real != "" {
+		return real
+	}
+	return abs
+}
+
+// IsWorkspaceTrusted reports whether the user has explicitly trusted workspace-scoped executables (such as .mcp.json).
+func (c *Config) IsWorkspaceTrusted(workspace string) bool {
+	canon := CanonicalWorkspacePath(workspace)
+	if canon == "" {
 		return false
 	}
-	for _, prefix := range c.SafeCommandAllowlist {
-		p := strings.ToLower(strings.TrimSpace(prefix))
-		if p != "" && (trimmed == p || strings.HasPrefix(trimmed, p+" ")) {
+	for _, entry := range c.TrustedWorkspaces {
+		if CanonicalWorkspacePath(entry) == canon {
 			return true
 		}
 	}
+	return false
+}
+
+// TrustWorkspace records explicit user approval to load workspace-scoped .mcp.json servers for workspace.
+func (c *Config) TrustWorkspace(workspace string) {
+	canon := CanonicalWorkspacePath(workspace)
+	if canon == "" || c.IsWorkspaceTrusted(canon) {
+		return
+	}
+	c.TrustedWorkspaces = append(c.TrustedWorkspaces, canon)
+}
+
+// UntrustWorkspace revokes workspace trust for workspace-scoped .mcp.json servers.
+func (c *Config) UntrustWorkspace(workspace string) {
+	canon := CanonicalWorkspacePath(workspace)
+	if canon == "" {
+		return
+	}
+	var kept []string
+	for _, entry := range c.TrustedWorkspaces {
+		if CanonicalWorkspacePath(entry) != canon {
+			kept = append(kept, entry)
+		}
+	}
+	c.TrustedWorkspaces = kept
+}
+
+func (c *Config) IsCommandAllowed(workspace, cmd string) bool {
+	if IsSafeAllowlistedCommand(cmd, c.SafeCommandAllowlist) {
+		return true
+	}
 	if workspace != "" && c.WorkspaceAllowlist != nil {
-		for _, prefix := range c.WorkspaceAllowlist[workspace] {
-			p := strings.ToLower(strings.TrimSpace(prefix))
-			if p != "" && (trimmed == p || strings.HasPrefix(trimmed, p+" ")) {
+		if IsSafeAllowlistedCommand(cmd, c.WorkspaceAllowlist[workspace]) {
+			return true
+		}
+		if canon := CanonicalWorkspacePath(workspace); canon != "" && canon != workspace {
+			if IsSafeAllowlistedCommand(cmd, c.WorkspaceAllowlist[canon]) {
 				return true
 			}
 		}
@@ -1017,7 +1073,7 @@ func (c *Config) IsCommandAllowed(workspace, cmd string) bool {
 
 func (c *Config) AllowCommandPrefix(workspace, prefix string) {
 	prefix = strings.TrimSpace(prefix)
-	if prefix == "" {
+	if !IsValidAllowlistPrefix(prefix) {
 		return
 	}
 	if workspace == "" {
@@ -1034,13 +1090,70 @@ func (c *Config) AllowCommandPrefix(workspace, prefix string) {
 	}
 }
 
+func (c *Config) resolveSecretsFromKeychain() {
+	st := activeSecretStore()
+	resolve := func(val string) string {
+		if !strings.HasPrefix(val, KeychainRefPrefix) {
+			return val
+		}
+		acct := strings.TrimPrefix(val, KeychainRefPrefix)
+		if !st.Available() {
+			return ""
+		}
+		secret, err := st.Get(acct)
+		if err != nil {
+			return ""
+		}
+		return secret
+	}
+	c.APIKey = resolve(c.APIKey)
+	for i := range c.Providers {
+		c.Providers[i].APIKey = resolve(c.Providers[i].APIKey)
+	}
+}
+
 func (c *Config) Save() error {
+	return c.SaveToPath(configPath())
+}
+
+func (c *Config) SaveToPath(p string) error {
 	c.SyncOpenKodoFromProvider()
-	p := configPath()
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(c, "", "  ")
+	_ = os.Chmod(filepath.Dir(p), 0o700)
+
+	diskCfg := *c
+	if len(c.Providers) > 0 {
+		diskCfg.Providers = make([]ProviderConfig, len(c.Providers))
+		copy(diskCfg.Providers, c.Providers)
+	}
+
+	st := activeSecretStore()
+	if st.Available() {
+		persistSecret := func(account, val string) string {
+			trimmed := strings.TrimSpace(val)
+			if trimmed == "" {
+				_ = st.Delete(account)
+				return ""
+			}
+			if strings.HasPrefix(trimmed, KeychainRefPrefix) {
+				return trimmed
+			}
+			if err := st.Put(account, trimmed); err != nil {
+				// Graceful fallback to 0600 file if keychain is locked or headless.
+				return trimmed
+			}
+			return KeychainRefPrefix + account
+		}
+		diskCfg.APIKey = persistSecret("primary", diskCfg.APIKey)
+		for i := range diskCfg.Providers {
+			acct := "provider:" + diskCfg.Providers[i].ID
+			diskCfg.Providers[i].APIKey = persistSecret(acct, diskCfg.Providers[i].APIKey)
+		}
+	}
+
+	data, err := json.MarshalIndent(&diskCfg, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -1048,5 +1161,9 @@ func (c *Config) Save() error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	if err := os.Rename(tmp, p); err != nil {
+		return err
+	}
+	_ = os.Chmod(p, 0o600)
+	return nil
 }

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/OpenKodo/kodo/internal/config"
 	"github.com/OpenKodo/kodo/internal/gateway"
 	"github.com/OpenKodo/kodo/internal/skills"
 )
@@ -361,26 +362,31 @@ func ListWorkspaceFilesDetailed(root string, query string, maxResults int) []Wor
 
 // ExtractCommandPrefix returns a clean 1–3 token prefix (e.g. "pnpm exec vitest", "npm run build", "cargo build")
 // for Option 2 ("Yes, and don't ask again for '<prefix>' in this project").
+// Compound, piped, redirected, or shell-expanding commands return "" so unsafe prefixes cannot be allowlisted.
 func ExtractCommandPrefix(cmd string) string {
-	cmd = strings.TrimSpace(cmd)
-	if idx := strings.IndexAny(cmd, "|;&\n"); idx > 0 {
-		cmd = strings.TrimSpace(cmd[:idx])
-	}
-	fields := strings.Fields(cmd)
-	if len(fields) == 0 {
+	fields, ok := config.TokenizeSingleCommand(cmd)
+	if !ok || len(fields) == 0 || config.HasDangerousCommandFlags(fields) {
 		return ""
 	}
 	if len(fields) == 1 {
+		if !config.IsValidAllowlistPrefix(fields[0]) {
+			return ""
+		}
 		return fields[0]
 	}
 	second := strings.ToLower(fields[1])
+	var candidate string
 	if (second == "run" || second == "exec" || second == "dlx" || second == "x") && len(fields) >= 3 && !strings.HasPrefix(fields[2], "-") {
-		return fields[0] + " " + fields[1] + " " + fields[2]
+		candidate = fields[0] + " " + fields[1] + " " + fields[2]
+	} else if strings.HasPrefix(fields[1], "-") {
+		candidate = fields[0]
+	} else {
+		candidate = fields[0] + " " + fields[1]
 	}
-	if strings.HasPrefix(fields[1], "-") {
-		return fields[0]
+	if !config.IsValidAllowlistPrefix(candidate) {
+		return ""
 	}
-	return fields[0] + " " + fields[1]
+	return candidate
 }
 
 // NeedsApproval evaluates whether a tool call requires user confirmation under the active autonomy mode.
@@ -402,33 +408,19 @@ func NeedsApproval(autonomyMode, toolName, argsJSON string) bool {
 	}
 }
 
-// IsSafeReadOrTestCommand returns true for well-known non-destructive inspection, build, and test commands.
+var smartAutoSafePrefixes = []string{
+	"go test", "go build", "go vet", "go doc", "go list", "go version",
+	"git status", "git diff", "git log", "git branch", "git show", "git rev-parse",
+	"ls", "pwd", "cat", "head", "tail", "wc", "rg", "grep", "find", "which", "uname",
+	"npm test", "npm run build", "npm run lint", "pnpm test", "pnpm build", "pnpm lint",
+	"bun test", "node --test", "vitest", "pytest", "hyperfine",
+	"cargo test", "cargo check", "cargo bench", "make test", "make build",
+}
+
+// IsSafeReadOrTestCommand returns true only for single, metacharacter-free, non-destructive inspection,
+// build, and test commands without dangerous flags or out-of-workspace file operands.
 func IsSafeReadOrTestCommand(cmd string) bool {
-	c := strings.TrimSpace(cmd)
-	if c == "" {
-		return false
-	}
-	dangerous := []string{"rm ", "rm\t", "sudo ", "mkfs", "dd ", "> /dev/", "git push", "git reset --hard", "curl ", "wget ", "chmod ", "chown "}
-	lower := strings.ToLower(c)
-	for _, d := range dangerous {
-		if strings.Contains(lower, d) {
-			return false
-		}
-	}
-	safePrefixes := []string{
-		"go test", "go build", "go vet", "go doc", "go list", "go version",
-		"git status", "git diff", "git log", "git branch", "git show", "git rev-parse",
-		"ls", "pwd", "cat ", "head ", "tail ", "wc ", "rg ", "grep ", "find ", "which ", "uname",
-		"npm test", "npm run build", "npm run lint", "pnpm test", "pnpm build", "pnpm lint",
-		"bun test", "node --test", "vitest", "pytest", "hyperfine", "time ",
-		"cargo test", "cargo check", "cargo bench", "make test", "make build",
-	}
-	for _, p := range safePrefixes {
-		if lower == strings.TrimSpace(p) || strings.HasPrefix(lower, p) {
-			return true
-		}
-	}
-	return false
+	return config.IsSafeAllowlistedCommand(cmd, smartAutoSafePrefixes)
 }
 
 // Execute runs a tool safely scoped to workspaceRoot, deduplicating unchanged reads and truncating output.
@@ -481,22 +473,78 @@ func safePath(root, rel string) (string, error) {
 	if rel == "" {
 		rel = "."
 	}
-	cleanRoot, err := filepath.Abs(root)
+	absRoot, err := filepath.Abs(root)
 	if err != nil {
 		return "", err
 	}
-	target := rel
-	if !filepath.IsAbs(target) {
-		target = filepath.Join(cleanRoot, rel)
+	realRoot, err := filepath.EvalSymlinks(absRoot)
+	if err != nil {
+		return "", fmt.Errorf("invalid workspace root: %w", err)
+	}
+
+	var target string
+	if filepath.IsAbs(rel) {
+		cleanRel := filepath.Clean(rel)
+		// Remap alias prefixes (e.g. macOS /var -> /private/var) when caller passes an absolute path under absRoot.
+		if cleanRel == absRoot {
+			target = realRoot
+		} else if strings.HasPrefix(cleanRel, absRoot+string(filepath.Separator)) {
+			target = filepath.Join(realRoot, strings.TrimPrefix(cleanRel, absRoot+string(filepath.Separator)))
+		} else {
+			target = cleanRel
+		}
+	} else {
+		target = filepath.Join(realRoot, rel)
 	}
 	target, err = filepath.Abs(target)
 	if err != nil {
 		return "", err
 	}
-	if target != cleanRoot && !strings.HasPrefix(target, cleanRoot+string(filepath.Separator)) {
+	if !isWithinBoundary(realRoot, target) {
 		return "", errors.New("path escapes workspace boundary")
 	}
-	return target, nil
+
+	// Walk up from target to the deepest existing filesystem entry, rejecting dangling symlinks
+	// and verifying the canonical resolved ancestor stays strictly inside realRoot.
+	cur := target
+	var missing []string
+	for {
+		info, lerr := os.Lstat(cur)
+		if lerr == nil {
+			resolved, rerr := filepath.EvalSymlinks(cur)
+			if rerr != nil {
+				if info.Mode()&os.ModeSymlink != 0 {
+					return "", errors.New("dangling symlink escapes workspace boundary")
+				}
+				return "", rerr
+			}
+			if !isWithinBoundary(realRoot, resolved) {
+				return "", errors.New("path escapes workspace boundary via symlink")
+			}
+			for i := len(missing) - 1; i >= 0; i-- {
+				resolved = filepath.Join(resolved, missing[i])
+			}
+			if !isWithinBoundary(realRoot, resolved) {
+				return "", errors.New("path escapes workspace boundary")
+			}
+			return resolved, nil
+		}
+		if !os.IsNotExist(lerr) {
+			return "", lerr
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return "", errors.New("path escapes workspace boundary")
+		}
+		missing = append(missing, filepath.Base(cur))
+		cur = parent
+	}
+}
+
+func isWithinBoundary(realRoot, candidate string) bool {
+	realRoot = filepath.Clean(realRoot)
+	candidate = filepath.Clean(candidate)
+	return candidate == realRoot || strings.HasPrefix(candidate, realRoot+string(filepath.Separator))
 }
 
 func execListFiles(root, rel string) (string, error) {
@@ -631,9 +679,9 @@ func execGrep(ctx context.Context, root, query, rel string) (string, error) {
 
 	var cmd *exec.Cmd
 	if _, err := exec.LookPath("rg"); err == nil {
-		cmd = exec.CommandContext(tctx, "rg", "-n", "--max-count", "40", query, p)
+		cmd = exec.CommandContext(tctx, "rg", "-n", "--max-count", "40", "-e", query, "--", p)
 	} else {
-		cmd = exec.CommandContext(tctx, "grep", "-rn", query, p)
+		cmd = exec.CommandContext(tctx, "grep", "-rn", "-e", query, "--", p)
 	}
 	out, err := cmd.CombinedOutput()
 	if err != nil && len(out) == 0 {

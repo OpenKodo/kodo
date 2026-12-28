@@ -3,6 +3,7 @@ package kodoui
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -476,9 +477,14 @@ func (a *App) DispatchUI(fn func()) {
 }
 
 // OpenExternalBrowser launches uri in the user's default browser (or invokes BrowserOpenHook in headless tests).
+// Only http:// and https:// URLs are permitted to prevent file:// or custom handler execution.
 func (a *App) OpenExternalBrowser(c *ui.Context, uri string) {
 	uri = strings.TrimSpace(uri)
 	if uri == "" {
+		return
+	}
+	parsed, err := url.Parse(uri)
+	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
 		return
 	}
 	if a.BrowserOpenHook != nil {

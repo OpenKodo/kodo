@@ -1,4 +1,4 @@
-VERSION ?= 0.5.0
+VERSION ?= 0.5.1
 LDFLAGS := -s -w
 
 .PHONY: all build test bench vet package-mac package-win package-linux clean

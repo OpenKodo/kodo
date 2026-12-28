@@ -53,6 +53,7 @@ type ServerStatus struct {
 	Env       map[string]string
 	Disabled  bool
 	Connected bool
+	Untrusted bool
 	ToolCount int
 	Error     string
 	Global    bool
@@ -251,12 +252,22 @@ func writeGlobalConfigs(all map[string]ServerConfig) error {
 	return os.WriteFile(p, data, 0o600)
 }
 
-// LoadAndConnect discovers MCP configs and connects in the background with a strict timeout.
+// LoadAndConnect discovers global MCP configs and connects in the background.
+// Workspace-local <workspace>/.mcp.json servers are NOT executed unless LoadAndConnectWithTrust(..., true)
+// is called after explicit user workspace trust approval.
 func (m *Manager) LoadAndConnect(ctx context.Context, workspace string) {
+	m.LoadAndConnectWithTrust(ctx, workspace, false)
+}
+
+// LoadAndConnectWithTrust loads global ~/.kodo/mcp.json servers and, only when trustWorkspace is true,
+// connects workspace-scoped <workspace>/.mcp.json servers. Untrusted workspace servers are surfaced as
+// blocked statuses so users can inspect their commands before granting trust.
+func (m *Manager) LoadAndConnectWithTrust(ctx context.Context, workspace string, trustWorkspace bool) {
 	m.Close()
 	globalCfgs := LoadGlobalConfigs()
-	configs := discoverConfigs(workspace)
-	if len(configs) == 0 {
+	wsCfgs := LoadWorkspaceConfigs(workspace)
+
+	if len(globalCfgs) == 0 && len(wsCfgs) == 0 {
 		m.mu.Lock()
 		m.statuses = nil
 		m.tools = nil
@@ -264,32 +275,75 @@ func (m *Manager) LoadAndConnect(ctx context.Context, workspace string) {
 		return
 	}
 
-	names := make([]string, 0, len(configs))
-	for k := range configs {
+	type pendingServer struct {
+		name      string
+		cfg       ServerConfig
+		isGlobal  bool
+		untrusted bool
+	}
+
+	byName := map[string]pendingServer{}
+	for name, cfg := range globalCfgs {
+		byName[name] = pendingServer{name: name, cfg: cfg, isGlobal: true}
+	}
+
+	var blockedExtras []pendingServer
+	for name, cfg := range wsCfgs {
+		if trustWorkspace {
+			byName[name] = pendingServer{name: name, cfg: cfg, isGlobal: false}
+		} else {
+			// Never allow an untrusted workspace .mcp.json to execute OR shadow a global server!
+			displayName := name
+			if _, exists := byName[name]; exists {
+				displayName = name + " (workspace .mcp.json)"
+			}
+			blockedExtras = append(blockedExtras, pendingServer{
+				name:      displayName,
+				cfg:       cfg,
+				isGlobal:  false,
+				untrusted: true,
+			})
+		}
+	}
+
+	names := make([]string, 0, len(byName))
+	for k := range byName {
 		names = append(names, k)
 	}
 	sort.Strings(names)
+	sort.Slice(blockedExtras, func(i, j int) bool { return blockedExtras[i].name < blockedExtras[j].name })
+
+	ordered := make([]pendingServer, 0, len(names)+len(blockedExtras))
+	for _, n := range names {
+		ordered = append(ordered, byName[n])
+	}
+	ordered = append(ordered, blockedExtras...)
 
 	var statuses []ServerStatus
 	var allTools []ToolInfo
 
-	for _, name := range names {
-		cfg := configs[name]
-		_, isGlobal := globalCfgs[name]
+	for _, item := range ordered {
+		cfg := item.cfg
 		st := ServerStatus{
-			Name:     name,
-			Command:  cfg.Command,
-			Args:     cfg.Args,
-			Env:      cfg.Env,
-			Disabled: cfg.Disabled,
-			Global:   isGlobal,
+			Name:      item.name,
+			Command:   cfg.Command,
+			Args:      cfg.Args,
+			Env:       cfg.Env,
+			Disabled:  cfg.Disabled,
+			Global:    item.isGlobal,
+			Untrusted: item.untrusted,
+		}
+		if item.untrusted {
+			st.Error = "Blocked: workspace .mcp.json requires explicit workspace trust"
+			statuses = append(statuses, st)
+			continue
 		}
 		if cfg.Disabled {
 			statuses = append(statuses, st)
 			continue
 		}
 		tctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-		sc, tools, err := startServer(tctx, name, cfg)
+		sc, tools, err := startServer(tctx, item.name, cfg)
 		cancel()
 		if err != nil {
 			st.Error = err.Error()
@@ -297,7 +351,7 @@ func (m *Manager) LoadAndConnect(ctx context.Context, workspace string) {
 			continue
 		}
 		m.mu.Lock()
-		m.clients[name] = sc
+		m.clients[item.name] = sc
 		m.mu.Unlock()
 		st.Connected = true
 		st.ToolCount = len(tools)
@@ -309,6 +363,18 @@ func (m *Manager) LoadAndConnect(ctx context.Context, workspace string) {
 	m.statuses = statuses
 	m.tools = allTools
 	m.mu.Unlock()
+}
+
+// HasUntrustedWorkspaceServers reports whether any <workspace>/.mcp.json servers are currently blocked awaiting trust.
+func (m *Manager) HasUntrustedWorkspaceServers() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, st := range m.statuses {
+		if st.Untrusted {
+			return true
+		}
+	}
+	return false
 }
 
 func (m *Manager) Statuses() []ServerStatus {
@@ -409,21 +475,39 @@ func (m *Manager) Close() {
 	m.clients = map[string]*stdioClient{}
 }
 
-func discoverConfigs(workspace string) map[string]ServerConfig {
-	merged := LoadGlobalConfigs()
-	if workspace != "" {
-		if data, err := os.ReadFile(filepath.Join(workspace, ".mcp.json")); err == nil {
-			var cf ConfigFile
-			if err := json.Unmarshal(data, &cf); err == nil {
-				for k, v := range cf.MCPServers {
-					if v.Command != "" {
-						merged[k] = v
-					}
-				}
+// LoadWorkspaceConfigs parses <workspace>/.mcp.json without executing anything,
+// rejecting symlinks that resolve outside workspace.
+func LoadWorkspaceConfigs(workspace string) map[string]ServerConfig {
+	out := map[string]ServerConfig{}
+	workspace = strings.TrimSpace(workspace)
+	if workspace == "" {
+		return out
+	}
+	realWS := config.CanonicalWorkspacePath(workspace)
+	if realWS == "" {
+		return out
+	}
+	mcpFile := filepath.Join(realWS, ".mcp.json")
+	resolvedFile, err := filepath.EvalSymlinks(mcpFile)
+	if err != nil {
+		return out
+	}
+	if resolvedFile != mcpFile && !strings.HasPrefix(resolvedFile, realWS+string(filepath.Separator)) {
+		return out
+	}
+	data, err := os.ReadFile(resolvedFile)
+	if err != nil {
+		return out
+	}
+	var cf ConfigFile
+	if err := json.Unmarshal(data, &cf); err == nil {
+		for k, v := range cf.MCPServers {
+			if strings.TrimSpace(k) != "" && strings.TrimSpace(v.Command) != "" {
+				out[k] = v
 			}
 		}
 	}
-	return merged
+	return out
 }
 
 func startServer(ctx context.Context, name string, cfg ServerConfig) (*stdioClient, []ToolInfo, error) {

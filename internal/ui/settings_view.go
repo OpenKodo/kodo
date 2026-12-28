@@ -116,7 +116,7 @@ func (a *App) renderSettingsCenter(c *ui.Context, p Palette) {
 				ui.Row(c).FillWidth().Height(36).Padding(0, 14).
 					BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, "Kodo v0.5.0 · Pure Go GPU").Font(monoFont).FontSize(10).TextColor(p.Faint)
+						ui.Text(c, "Kodo v0.5.1 · Pure Go GPU").Font(monoFont).FontSize(10).TextColor(p.Faint)
 						ui.Text(c, "Esc").Font(monoFont).FontSize(10).TextColor(p.Faint)
 					})
 			})
@@ -271,9 +271,14 @@ func (a *App) renderSettingsGeneral(c *ui.Context, p Palette) {
 					}
 				}
 				if addTriggered {
-					cfg.AllowCommandPrefix("", a.NewAllowCmdDraft)
-					a.NewAllowCmdDraft = ""
-					a.Engine.SaveConfig()
+					draft := strings.TrimSpace(a.NewAllowCmdDraft)
+					if !config.IsValidAllowlistPrefix(draft) {
+						c.Toast(a.tr("Rejected: shell metacharacters or unsafe flags are not allowed", "已拒绝：安全白名单前缀不允许包含 Shell 连接符或高危参数"))
+					} else {
+						cfg.AllowCommandPrefix("", draft)
+						a.NewAllowCmdDraft = ""
+						a.Engine.SaveConfig()
+					}
 				}
 			})
 		})
@@ -1092,15 +1097,53 @@ func (a *App) renderSettingsMCP(c *ui.Context, p Palette) {
 			a.MCPSubTab = v
 		})
 		if secondaryBtn(c, p, "Reconnect All").Clicked() {
-			go func() {
-				a.Engine.MCP.LoadAndConnect(context.Background(), a.Engine.Config.Workspace)
-				if a.Engine.OnInvalidate != nil {
-					a.Engine.OnInvalidate()
-				}
-			}()
+			go a.Engine.ReconnectMCP(context.Background())
 			c.Toast("Reconnecting MCP servers…")
 		}
 	})
+
+	ws := a.Engine.Config.Workspace
+	if cur := a.Engine.ActiveThread(); cur != nil && strings.TrimSpace(cur.Workspace) != "" {
+		ws = cur.Workspace
+	}
+	wsMCP := mcp.LoadWorkspaceConfigs(ws)
+	if len(wsMCP) > 0 {
+		trusted := a.Engine.Config.IsWorkspaceTrusted(ws)
+		borderCol := p.Question
+		bgCol := p.Card
+		if trusted {
+			borderCol = p.Border
+		}
+		ui.Row(c).FillWidth().Padding(12, 16).Radius(10).Background(bgCol).Border(1, borderCol).
+			Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(12).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+					if trusted {
+						ui.Text(c, a.tr("Workspace .mcp.json Trusted", "当前工作区 .mcp.json 已授信")).FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
+						ui.Textf(c, a.tr("%d project MCP server(s) allowed in %s", "%s 中已允许运行 %d 个项目级 MCP 服务"), len(wsMCP), ws).
+							Font(monoFont).FontSize(11).TextColor(p.MutedForeground).Wrap()
+					} else {
+						ui.Text(c, a.tr("Untrusted Workspace .mcp.json Blocked", "已拦截未授信工作区的 .mcp.json 自动执行")).FontSize(12.5).FontWeight(600).TextColor(p.Question)
+						ui.Textf(c, a.tr("Review server commands below before trusting %s.", "请先核对下方命令安全性，确认无误后再信任工作区 %s。"), ws).
+							FontSize(11.5).TextColor(p.MutedForeground).Wrap()
+					}
+				})
+				if trusted {
+					if ghostBtn(c, p, a.tr("Revoke Trust", "撤销信任")).Clicked() {
+						a.Engine.Config.UntrustWorkspace(ws)
+						a.Engine.SaveConfig()
+						go a.Engine.ReconnectMCP(context.Background())
+						c.Toast(a.tr("Workspace .mcp.json trust revoked", "已撤销当前工作区 .mcp.json 信任"))
+					}
+				} else {
+					if primaryBtn(c, p, a.tr("Trust Workspace & Connect", "信任工作区并连接")).Clicked() {
+						a.Engine.Config.TrustWorkspace(ws)
+						a.Engine.SaveConfig()
+						go a.Engine.ReconnectMCP(context.Background())
+						c.Toast(a.tr("Trusted workspace .mcp.json", "已信任并连接工作区 .mcp.json"))
+					}
+				}
+			})
+	}
 
 	if a.MCPSubTab == "presets" {
 		presets := mcp.BuiltinPresets()
@@ -1128,12 +1171,7 @@ func (a *App) renderSettingsMCP(c *ui.Context, p Palette) {
 					}
 					if secondaryBtn(c, p, btnLbl).Clicked() {
 						_ = mcp.SaveGlobalServer(preset.ID, preset.Config)
-						go func() {
-							a.Engine.MCP.LoadAndConnect(context.Background(), a.Engine.Config.Workspace)
-							if a.Engine.OnInvalidate != nil {
-								a.Engine.OnInvalidate()
-							}
-						}()
+						go a.Engine.ReconnectMCP(context.Background())
 						a.MCPSubTab = "installed"
 						if needsConfig {
 							a.EditingMCPName = preset.ID
@@ -1200,14 +1238,14 @@ func (a *App) renderSettingsMCP(c *ui.Context, p Palette) {
 					enabled := !srv.Disabled
 					if compactSwitch(c, p, &enabled) {
 						_ = mcp.SetGlobalServerDisabled(srv.Name, !enabled)
-						go a.Engine.MCP.LoadAndConnect(context.Background(), a.Engine.Config.Workspace)
+						go a.Engine.ReconnectMCP(context.Background())
 					}
 					if ghostBtn(c, p, "Delete").Clicked() {
 						if a.EditingMCPName == srv.Name {
 							a.EditingMCPName = ""
 						}
 						_ = mcp.DeleteGlobalServer(srv.Name)
-						go a.Engine.MCP.LoadAndConnect(context.Background(), a.Engine.Config.Workspace)
+						go a.Engine.ReconnectMCP(context.Background())
 					}
 				}
 			})
@@ -1239,12 +1277,7 @@ func (a *App) renderSettingsMCP(c *ui.Context, p Palette) {
 									Disabled: srv.Disabled,
 								})
 								a.EditingMCPName = ""
-								go func() {
-									a.Engine.MCP.LoadAndConnect(context.Background(), a.Engine.Config.Workspace)
-									if a.Engine.OnInvalidate != nil {
-										a.Engine.OnInvalidate()
-									}
-								}()
+								go a.Engine.ReconnectMCP(context.Background())
 								c.Toast("Updated MCP server: " + srv.Name)
 							}
 						})
@@ -1275,12 +1308,7 @@ func (a *App) renderSettingsMCP(c *ui.Context, p Palette) {
 						Env:     mcp.ParseEnvPairs(a.NewMCPEnv),
 					})
 					a.NewMCPName, a.NewMCPCmd, a.NewMCPArgs, a.NewMCPEnv = "", "", "", ""
-					go func() {
-						a.Engine.MCP.LoadAndConnect(context.Background(), a.Engine.Config.Workspace)
-						if a.Engine.OnInvalidate != nil {
-							a.Engine.OnInvalidate()
-						}
-					}()
+					go a.Engine.ReconnectMCP(context.Background())
 					c.Toast("Saved MCP server")
 				}
 			})

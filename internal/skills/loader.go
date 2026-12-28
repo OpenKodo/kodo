@@ -72,6 +72,17 @@ func DiscoverAll(workspace string, opts SourceOptions) []Skill {
 	seen := map[string]bool{}
 	var out []Skill
 
+	realWorkspace := ""
+	if workspace != "" {
+		if absWS, err := filepath.Abs(workspace); err == nil {
+			if resolvedWS, err := filepath.EvalSymlinks(absWS); err == nil {
+				realWorkspace = resolvedWS
+			} else {
+				realWorkspace = absWS
+			}
+		}
+	}
+
 	for _, r := range roots {
 		entries, err := os.ReadDir(r.path)
 		if err != nil {
@@ -82,10 +93,19 @@ func DiscoverAll(workspace string, opts SourceOptions) []Skill {
 				continue
 			}
 			skillFile := filepath.Join(r.path, e.Name(), "SKILL.md")
-			if _, err := os.Stat(skillFile); err != nil {
+			resolvedSkill, err := filepath.EvalSymlinks(skillFile)
+			if err != nil {
 				continue
 			}
-			name, desc := parseFrontmatter(skillFile, e.Name())
+			if r.source == "project" && realWorkspace != "" {
+				if resolvedSkill != realWorkspace && !strings.HasPrefix(resolvedSkill, realWorkspace+string(filepath.Separator)) {
+					continue
+				}
+			}
+			if _, err := os.Stat(resolvedSkill); err != nil {
+				continue
+			}
+			name, desc := parseFrontmatter(resolvedSkill, e.Name())
 			if seen[name] {
 				continue
 			}
@@ -93,7 +113,7 @@ func DiscoverAll(workspace string, opts SourceOptions) []Skill {
 			out = append(out, Skill{
 				Name:        name,
 				Description: desc,
-				Path:        skillFile,
+				Path:        resolvedSkill,
 				Source:      r.source,
 				Enabled:     !slices.Contains(opts.DisabledSkills, name),
 			})

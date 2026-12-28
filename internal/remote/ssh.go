@@ -20,7 +20,11 @@ type ProbeResult struct {
 	Error     string
 }
 
-func controlArgs(host string) []string {
+func controlArgs(host string) ([]string, error) {
+	host = strings.TrimSpace(host)
+	if host == "" || strings.HasPrefix(host, "-") {
+		return nil, fmt.Errorf("invalid SSH host %q", host)
+	}
 	home, _ := os.UserHomeDir()
 	sockDir := filepath.Join(home, ".kodo", "ssh")
 	_ = os.MkdirAll(sockDir, 0o700)
@@ -31,8 +35,9 @@ func controlArgs(host string) []string {
 		"-o", "ControlMaster=auto",
 		"-o", "ControlPersist=600",
 		"-o", "ControlPath=" + ctrlPath,
+		"--",
 		host,
-	}
+	}, nil
 }
 
 // Run executes a command on a remote SSH host inside remoteDir using ControlMaster multiplexing.
@@ -40,13 +45,17 @@ func Run(ctx context.Context, host, remoteDir, command string) (string, error) {
 	if strings.TrimSpace(remoteDir) == "" {
 		remoteDir = "~"
 	}
+	baseArgs, err := controlArgs(host)
+	if err != nil {
+		return "", err
+	}
 	wrapped := fmt.Sprintf("cd %s && %s", shellQuote(remoteDir), command)
-	args := append(controlArgs(host), wrapped)
+	args := append(baseArgs, wrapped)
 	cmd := exec.CommandContext(ctx, "ssh", args...)
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf
-	err := cmd.Run()
+	err = cmd.Run()
 	return buf.String(), err
 }
 
@@ -80,7 +89,7 @@ func ExecuteTool(ctx context.Context, host, remoteDir, name string, args map[str
 	switch name {
 	case "list_files":
 		rel := str("path", ".")
-		return Run(ctx, host, remoteDir, fmt.Sprintf("ls -1a %s | head -n 120", shellQuote(rel)))
+		return Run(ctx, host, remoteDir, fmt.Sprintf("ls -1a -- %s | head -n 120", shellQuote(rel)))
 	case "read_file":
 		rel := str("path", "")
 		start, end := 1, 250
@@ -90,11 +99,11 @@ func ExecuteTool(ctx context.Context, host, remoteDir, name string, args map[str
 		if v, ok := args["end_line"].(float64); ok && int(v) > 0 {
 			end = int(v)
 		}
-		return Run(ctx, host, remoteDir, fmt.Sprintf("nl -ba %s | sed -n '%d,%dp'", shellQuote(rel), start, end))
+		return Run(ctx, host, remoteDir, fmt.Sprintf("nl -ba -- %s | sed -n '%d,%dp'", shellQuote(rel), start, end))
 	case "grep_search":
 		q := str("query", "")
 		rel := str("path", ".")
-		return Run(ctx, host, remoteDir, fmt.Sprintf("(command -v rg >/dev/null && rg -n --max-count 40 %s %s || grep -rn %s %s | head -n 40)",
+		return Run(ctx, host, remoteDir, fmt.Sprintf("(command -v rg >/dev/null && rg -n --max-count 40 -e %s -- %s || grep -rn -e %s -- %s | head -n 40)",
 			shellQuote(q), shellQuote(rel), shellQuote(q), shellQuote(rel)))
 	case "edit_file":
 		rel := str("path", "")

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${VERSION:-0.5.0}"
+VERSION="${VERSION:-0.5.1}"
 TARGET_ARCH="${GOARCH:-$(go env GOARCH)}"
 HOST_ARCH="$(go env GOHOSTARCH)"
 APP_NAME="Kodo"

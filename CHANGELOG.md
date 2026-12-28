@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.5.1 (2026-12-28) — Security & Credential Hardening Release
+
+### Security Fixes
+- **Strict Shell Approval Enforcement (`Ask` & `Smart Auto` Modes)**:
+  - `Ask` mode now unconditionally requires explicit human confirmation for 100% of `run_shell` tool invocations, bypassing both global and workspace command allowlists.
+  - Replaced substring prefix matching in `IsCommandAllowed`, `IsSafeReadOrTestCommand`, `AllowCommandPrefix`, and `ExtractCommandPrefix` with a strict single-command lexer (`TokenizeSingleCommand`) and flag auditor (`HasDangerousCommandFlags`) that rejects all shell metacharacters (`;`, `&`, `|`, `>`, `<`, `` ` ``, `$`, `(`, `)`, `{`, `}`, `\`, `*`, `?`, `[`, `]`, `!`, `#`), newlines, double-quoted command/parameter expansions, leading `ENV=val` overrides, path-qualified binary spoofing, out-of-workspace file operands, and execution-hijack flags (`-exec`, `-delete`, `-toolexec`, `--pre`, `--ext-diff`, `--output`, `git -c`, `go -o`).
+- **Workspace Trust Gate for `<workspace>/.mcp.json`**:
+  - Opening or switching to a repository containing `<workspace>/.mcp.json` no longer spawns workspace MCP processes automatically and never allows untrusted workspace entries to shadow global `~/.kodo/mcp.json` servers.
+  - Blocked workspace MCP servers are surfaced read-only in **Settings → MCP Servers** until explicitly approved via **Trust Workspace & Connect** (with 1-click **Revoke Trust**).
+- **Canonical Symlink Containment (`safePath` & Project Skills)**:
+  - `safePath` now resolves `filepath.EvalSymlinks` across workspace roots, target paths, ancestor directories (for new file creation), and `os.Lstat` dangling symlinks, blocking symlink escapes across `read_file`, `edit_file`, `list_files`, `grep_search`, and project `SKILL.md` discovery.
+- **`grep_search` & Remote SSH CLI Option Termination**:
+  - `execGrep` and remote SSH `ExecuteTool` now pass explicit `-e <query> -- <path>` arguments (and `-- <host>` with leading-dash host rejection on `ssh`), preventing leading-dash search queries or paths from being parsed as CLI flags (`--pre`, `-oProxyCommand`, etc.).
+- **Zero-CGO OS Keychain Credential Storage**:
+  - API keys and session tokens are now stored via stdin-piped native OS credential stores (macOS Login Keychain via `/usr/bin/security -i`, Linux Secret Service via `secret-tool`, Windows `CurrentUser` DPAPI blobs) with `$keychain:<account>` references in `0600` `~/.kodo/config.json` (and graceful `0600` fallback on headless systems).
+- **Acknowledgments**: Special thanks to **Valensco Aurelius** for responsibly disclosing these findings via `security@openkodo.ai`.
+
 ## v0.5.0 (2026-12-28) — First Public Open-Source Release
 
 ### Highlights
