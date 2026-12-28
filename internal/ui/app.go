@@ -823,7 +823,7 @@ func (a *App) handleGlobalShortcuts(c *ui.Context) {
 		if strings.TrimSpace(a.ComposerText) != "" {
 			t.StashedDraft = a.ComposerText
 			a.ComposerText = ""
-			c.Toast("Draft stashed (⌘S to restore)")
+			c.Toast("Draft stashed (" + kbdMod("S") + " to restore)")
 		} else if t.StashedDraft != "" {
 			a.ComposerText = t.StashedDraft
 			t.StashedDraft = ""

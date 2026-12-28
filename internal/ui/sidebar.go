@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -18,24 +17,21 @@ func (a *App) renderSidebar(c *ui.Context, p Palette, active *agent.Thread) {
 	ui.Column(c).Fill().Background(p.Sidebar).
 		BorderWidth(0, 1, 0, 0).BorderColor(p.Border).Children(func() {
 
-			// 1. Top 44px Header Bar (macOS traffic-light gutter + Back/Forward + Search + Select + New Session)
-			leftPad := float32(12)
-			if runtime.GOOS == "darwin" {
-				leftPad = 76
-			}
+		// 1. Top 44px Header Bar (TitleBar-safe left inset + Back/Forward + Search + Open Folder + New Session)
+		leftPad := titleBarLeftInset(c, 12, 76)
 			ui.Row(c).FillWidth().Height(44).Padding(0, 10, 0, leftPad).
 				AlignItems(ui.Center).Justify(ui.SpaceBetween).DragWindow().Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Gap(2).Children(func() {
-						if iconBtn(c, p, IconSidebar, 14, false, a.tr("Hide sidebar (⌘B)", "隐藏侧边栏 (⌘B)")).Clicked() {
+				if iconBtn(c, p, IconSidebar, 14, false, a.tr("Hide sidebar ("+kbdMod("B")+")", "隐藏侧边栏 ("+kbdMod("B")+")")).Clicked() {
 							a.ShowSidebar = false
 						}
-						backBtn := iconBtn(c, p, IconChevronLeft, 14, false, a.tr("Previous session (⌘[)", "上一个会话 (⌘[)"))
+				backBtn := iconBtn(c, p, IconChevronLeft, 14, false, a.tr("Previous session ("+kbdMod("[")+")", "上一个会话 ("+kbdMod("[")+")"))
 						if !a.CanNavBack() {
 							backBtn.Opacity(0.35)
 						} else if backBtn.Clicked() {
 							a.NavBack()
 						}
-						fwdBtn := iconBtn(c, p, IconChevronRight, 14, false, a.tr("Next session (⌘])", "下一个会话 (⌘])"))
+				fwdBtn := iconBtn(c, p, IconChevronRight, 14, false, a.tr("Next session ("+kbdMod("]")+")", "下一个会话 ("+kbdMod("]")+")"))
 						if !a.CanNavForward() {
 							fwdBtn.Opacity(0.35)
 						} else if fwdBtn.Clicked() {
@@ -61,7 +57,7 @@ func (a *App) renderSidebar(c *ui.Context, p Palette, active *agent.Thread) {
 								a.PendingToast = a.tr("Opened ", "已打开 ") + filepath.Base(chosen)
 							})
 						}
-						if iconBtn(c, p, IconPlus, 14.5, false, a.tr("New session (⌘N)", "新建会话 (⌘N)")).Clicked() {
+				if iconBtn(c, p, IconPlus, 14.5, false, a.tr("New session ("+kbdMod("N")+")", "新建会话 ("+kbdMod("N")+")")).Clicked() {
 							ws := a.Engine.Config.Workspace
 							if active != nil && active.Host == "local" && !active.IsolatedWorktree {
 								ws = active.Workspace
@@ -356,7 +352,7 @@ func (a *App) renderSidebarSection(c *ui.Context, p Palette, title string, count
 				}
 				ui.Text(c, title).FontSize(11).FontWeight(500).TextColor(p.MutedForeground).SingleLine()
 			})
-			ui.Text(c, itoa(count)).Font(monoFont).FontSize(10).TextColor(p.Faint)
+			ui.Text(c, itoa(count)).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint)
 		})
 		for _, th := range threads {
 			a.renderSessionRow(c, p, th, active != nil && active.ID == th.ID, indented)
@@ -420,7 +416,7 @@ func (a *App) renderProjectGroupedSessions(c *ui.Context, p Palette, threads []*
 							addClicked = true
 						}
 					}
-					ui.Text(c, itoa(len(list))).Font(monoFont).FontSize(10).TextColor(p.Faint)
+					ui.Text(c, itoa(len(list))).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint)
 				})
 			})
 
@@ -669,7 +665,7 @@ func (a *App) renderSessionRow(c *ui.Context, p Palette, th *agent.Thread, isAct
 						}
 					}
 				} else {
-					ui.Text(c, formatRelativeTime(th.UpdatedAt)).Font(monoFont).FontSize(10).TextColor(p.Faint).SingleLine()
+					ui.Text(c, formatRelativeTime(th.UpdatedAt)).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint).SingleLine()
 				}
 			})
 		})
@@ -694,10 +690,10 @@ func (a *App) renderSessionRow(c *ui.Context, p Palette, th *agent.Thread, isAct
 				if th.AddLines > 0 || th.DelLines > 0 {
 					ui.Row(c).Shrink(0).Gap(3).Children(func() {
 						if th.AddLines > 0 {
-							ui.Text(c, "+"+itoa(th.AddLines)).Font(monoFont).FontSize(9.5).TextColor(p.DiffAdded)
+							ui.Text(c, "+"+itoa(th.AddLines)).Font(monoFont).FontFeatures("tnum").FontSize(9.5).TextColor(p.DiffAdded)
 						}
 						if th.DelLines > 0 {
-							ui.Text(c, "-"+itoa(th.DelLines)).Font(monoFont).FontSize(9.5).TextColor(p.DiffRemoved)
+							ui.Text(c, "-"+itoa(th.DelLines)).Font(monoFont).FontFeatures("tnum").FontSize(9.5).TextColor(p.DiffRemoved)
 						}
 					})
 				}
@@ -810,9 +806,9 @@ func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
 					if auth.DaysRemaining > 0 {
 						lbl += " · " + itoa(auth.DaysRemaining) + "d"
 					}
-					ui.Text(c, lbl).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).SingleLine()
+				ui.Text(c, lbl).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.MutedForeground).SingleLine()
 				} else if quota.Connected && quota.Limit5h > 0 {
-					ui.Textf(c, "%s · %d%%", firstStr(planDisplay, "OpenKodo"), pct5h).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).SingleLine()
+				ui.Textf(c, "%s · %d%%", firstStr(planDisplay, "OpenKodo"), pct5h).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.MutedForeground).SingleLine()
 				} else if quota.Connected {
 					ui.Text(c, firstStr(planDisplay, "Connected")).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).SingleLine()
 				} else {
@@ -838,7 +834,7 @@ func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
 								ui.Text(c, hdrTitle).FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
 								ui.Row(c).AlignItems(ui.Center).Gap(5).Children(func() {
 									if auth.SignedIn && auth.DaysRemaining > 0 {
-										ui.Textf(c, "%dd left", auth.DaysRemaining).Font(monoFont).FontSize(10.5).TextColor(p.Success)
+									ui.Textf(c, "%dd left", auth.DaysRemaining).Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.Success)
 									}
 									if iconBtn(c, p, IconRefresh, 11.5, false, a.tr("Refresh live usage", "刷新实时用量")).Clicked() {
 										a.Engine.RefreshQuotaOnly()
@@ -879,7 +875,7 @@ func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
 									ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 										ui.Text(c, a.tr("Monthly Allowance", "月度套餐额度")).FontSize(11).TextColor(p.MutedForeground)
 										ui.Textf(c, "$%.2f / $%.2f (%d%%)", usedMonth, quota.CreditsIncluded, pctMonth).
-											Font(monoFont).FontSize(10.5).TextColor(p.Foreground)
+										Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.Foreground)
 									})
 								}
 								if quota.Limit5h > 0 {
@@ -887,7 +883,7 @@ func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
 									ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 										ui.Text(c, a.tr("5-Hour Window", "5 小时窗口")).FontSize(11).TextColor(p.MutedForeground)
 										ui.Textf(c, "$%.2f / $%.2f (%d%%%s)", quota.Used5h, quota.Limit5h, pct5h, reset5h).
-											Font(monoFont).FontSize(10.5).TextColor(p.Foreground)
+										Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.Foreground)
 									})
 								}
 								if quota.Limit7d > 0 {
@@ -895,32 +891,32 @@ func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
 									ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 										ui.Text(c, a.tr("7-Day Window", "7 天窗口")).FontSize(11).TextColor(p.MutedForeground)
 										ui.Textf(c, "$%.2f / $%.2f (%d%%%s)", quota.Used7d, quota.Limit7d, pct7d, reset7d).
-											Font(monoFont).FontSize(10.5).TextColor(p.Foreground)
+										Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.Foreground)
 									})
 								}
 								if quota.CreditsRemaining > 0 || quota.CreditsIncluded > 0 {
 									ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 										ui.Text(c, a.tr("Credits Remaining", "剩余可用额度")).FontSize(11).TextColor(p.MutedForeground)
-										ui.Textf(c, "$%.2f", quota.CreditsRemaining).Font(monoFont).FontSize(10.5).FontWeight(600).TextColor(p.Success)
+									ui.Textf(c, "$%.2f", quota.CreditsRemaining).Font(monoFont).FontFeatures("tnum").FontSize(10.5).FontWeight(600).TextColor(p.Success)
 									})
 								}
 								if quota.RequestsLimit5h > 0 {
 									ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 										ui.Text(c, a.tr("Requests (5h)", "5 小时请求数")).FontSize(11).TextColor(p.MutedForeground)
 										ui.Textf(c, "%s / %s", formatIntCommas(quota.Requests5h), formatIntCommas(quota.RequestsLimit5h)).
-											Font(monoFont).FontSize(10.5).TextColor(p.Foreground)
+										Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.Foreground)
 									})
 								} else if quota.Requests5h > 0 || quota.Requests7d > 0 {
 									ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 										ui.Text(c, a.tr("Requests (5h / 7d)", "请求数 (5h / 7d)")).FontSize(11).TextColor(p.MutedForeground)
 										ui.Textf(c, "%s / %s", formatIntCommas(quota.Requests5h), formatIntCommas(quota.Requests7d)).
-											Font(monoFont).FontSize(10.5).TextColor(p.Foreground)
+										Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.Foreground)
 									})
 								}
 								if quota.LatencyMS > 0 {
 									ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
 										ui.Text(c, a.tr("Gateway Latency", "网关延迟")).FontSize(11).TextColor(p.MutedForeground)
-										ui.Textf(c, "%dms", quota.LatencyMS).Font(monoFont).FontSize(10.5).TextColor(p.Success)
+									ui.Textf(c, "%dms", quota.LatencyMS).Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.Success)
 									})
 								}
 							})
@@ -965,7 +961,7 @@ func (a *App) renderSidebarFooter(c *ui.Context, p Palette) {
 					a.Engine.Config.DarkTheme = a.Dark
 					_ = a.Engine.Config.Save()
 				}
-				if iconBtn(c, p, IconSettings, 14, a.SettingsOpen, "Settings (⌘,)").Clicked() {
+			if iconBtn(c, p, IconSettings, 14, a.SettingsOpen, "Settings ("+kbdMod(",")+")").Clicked() {
 					a.SettingsOpen = true
 				}
 			})

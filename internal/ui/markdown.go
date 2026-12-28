@@ -201,16 +201,24 @@ func renderMarkdownStreamExt(
 		},
 		CodeBlock: func(c *ui.Context, b *markdown.CodeBlockView) {
 			lang := strings.TrimSpace(b.Language)
-			dispLang := lang
+			dispLang := strings.ToLower(lang)
 			if dispLang == "" {
 				dispLang = "code"
 			}
+			headerBg := p.Card
+			if p.Dark {
+				headerBg = p.Muted
+			}
 			box := ui.Column(c).FillWidth().Direction(ui.LeftToRight).
-				Background(p.Canvas).Radius(10).AlignSelf(ui.Stretch).Clip()
+				Background(p.Canvas).Border(1, p.Border).Radius(10).AlignSelf(ui.Stretch).Clip()
 			box.Children(func() {
-				ui.Row(c).FillWidth().Padding(7, 10, 2, 14).
+				ui.Row(c).FillWidth().Height(32).Padding(0, 10, 0, 12).
+					Background(headerBg).BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, dispLang).Font(monoFont).FontSize(11).TextColor(p.MutedForeground).Unselectable()
+					ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+						ui.Icon(c, IconCode).Size(11.5, 11.5).TextColor(p.Faint)
+						ui.Text(c, dispLang).Font(monoFont).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground).Unselectable()
+					})
 						ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 							l := strings.ToLower(lang)
 							if onPreview != nil && !b.Open && (l == "html" || l == "svg" || l == "mermaid") {
