@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/OpenKodo/kodo/internal/config"
 )
 
 type DiffStat struct {
@@ -30,6 +32,7 @@ type Checkpoint struct {
 	IsStash          bool      `json:"is_stash,omitempty"`
 	TurnIndex        int       `json:"turn_index"`
 	MessageCount     int       `json:"message_count"`
+	IndexBackup      string    `json:"index_backup,omitempty"`      // pre-turn .git/index copy restored on rollback
 	IgnoredFiles     []string  `json:"ignored_files,omitempty"`     // ignored files present before the turn
 	IgnoredTruncated bool      `json:"ignored_truncated,omitempty"` // ignored list incomplete: skip destructive cleanup
 }
@@ -299,13 +302,13 @@ func CreatePreTurnSnapshot(dir, threadID, label string, turnIdx, msgCount int) (
 	if IsGitRepo(dir) {
 		root, err := gitTopLevel(dir)
 		if err == nil && root != "" {
-			return createGitTreeSnapshot(root, label, turnIdx, msgCount)
+			return createGitTreeSnapshot(root, threadID, label, turnIdx, msgCount)
 		}
 	}
 	return createDirBackupSnapshot(dir, threadID, label, turnIdx, msgCount)
 }
 
-func createGitTreeSnapshot(root, label string, turnIdx, msgCount int) (Checkpoint, error) {
+func createGitTreeSnapshot(root, threadID, label string, turnIdx, msgCount int) (Checkpoint, error) {
 	gitDir, err := gitDirPath(root)
 	if err != nil {
 		return Checkpoint{}, err
@@ -314,8 +317,16 @@ func createGitTreeSnapshot(root, label string, turnIdx, msgCount int) (Checkpoin
 	defer os.Remove(tmpIdx)
 
 	realIdx := filepath.Join(gitDir, "index")
+	indexBackup := ""
 	if data, err := os.ReadFile(realIdx); err == nil {
 		_ = os.WriteFile(tmpIdx, data, 0o600)
+		backupDir := filepath.Join(config.DataDir(), "snapshots", sanitizeSlug(threadID))
+		if os.MkdirAll(backupDir, 0o700) == nil {
+			backup := filepath.Join(backupDir, fmt.Sprintf("index-%d.idx", time.Now().UnixNano()))
+			if os.WriteFile(backup, data, 0o600) == nil {
+				indexBackup = backup
+			}
+		}
 	}
 
 	env := []string{"GIT_INDEX_FILE=" + tmpIdx}
@@ -356,6 +367,7 @@ func createGitTreeSnapshot(root, label string, turnIdx, msgCount int) (Checkpoin
 		TreeHash:         treeHash,
 		TurnIndex:        turnIdx,
 		MessageCount:     msgCount,
+		IndexBackup:      indexBackup,
 		IgnoredFiles:     ignored,
 		IgnoredTruncated: ignoredTruncated,
 	}, nil
@@ -469,7 +481,21 @@ func RollbackCheckpoint(dir string, cp Checkpoint) error {
 			return fmt.Errorf("restore checkout-index failed: %w", err)
 		}
 
-		// 4. Reset real .git/index back to HEAD (without touching working tree) so git status/diff stays clean
+		// 4. Restore the real .git/index to its pre-turn state so staged changes survive rollback.
+		// The backup is kept so rolling back to the same checkpoint again is idempotent.
+		if cp.IndexBackup != "" {
+			if idx, rerr := os.ReadFile(cp.IndexBackup); rerr == nil {
+				if gitDir, gerr := gitDirPath(root); gerr == nil {
+					tmpIdxPath := filepath.Join(gitDir, "index.kodo.tmp")
+					if os.WriteFile(tmpIdxPath, idx, 0o600) == nil && os.Rename(tmpIdxPath, filepath.Join(gitDir, "index")) == nil {
+						return nil
+					}
+					_ = os.Remove(tmpIdxPath)
+				}
+			}
+		}
+		// Fallback when there was no pre-turn index (fresh repo / unborn HEAD): reset to HEAD
+		// when it exists, otherwise drop the index so the next git command rebuilds it cleanly.
 		if _, err := runGit(root, "rev-parse", "--verify", "HEAD"); err == nil {
 			_, _ = runGit(root, "read-tree", "HEAD")
 		} else if gitDir, err := gitDirPath(root); err == nil {
