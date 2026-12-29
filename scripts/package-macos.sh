@@ -14,7 +14,7 @@ echo "==> Building ${APP_NAME} ${VERSION} (darwin/${TARGET_ARCH} · Pure Go · C
 rm -rf "${BUNDLE_DIR}"
 mkdir -p "${MACOS_DIR}" "${RES_DIR}"
 
-CGO_ENABLED=0 GOOS=darwin GOARCH="${TARGET_ARCH}" go build -ldflags="-s -w" -o "${MACOS_DIR}/kodo" ./cmd/kodo
+CGO_ENABLED=0 GOOS=darwin GOARCH="${TARGET_ARCH}" go build -ldflags="-s -w -X github.com/OpenKodo/kodo/internal/update.Version=${VERSION}" -o "${MACOS_DIR}/kodo" ./cmd/kodo
 
 # Bundle Ghostty native VT dylib (libghostty-vt.dylib) when building for the native host architecture
 if [[ "${TARGET_ARCH}" == "${HOST_ARCH}" ]]; then

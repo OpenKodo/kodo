@@ -106,6 +106,23 @@ func (a *App) buildPaletteItems(c *ui.Context) []paletteItem {
 			},
 		}}, actions...)
 	}
+	actions = append(actions, paletteItem{Category: qCat, Title: a.tr("Check for Updates", "检查软件更新"), Icon: IconRefresh, Action: func() {
+		if a.CheckForUpdates(false) {
+			c.Toast(a.tr("Checking GitHub Releases for updates…", "正在从 GitHub Releases 检查更新…"))
+		}
+	}})
+	if a.UpdatePhase == "available" && a.UpdateRelease != nil {
+		v := a.UpdateLatest
+		actions = append(actions, paletteItem{Category: qCat, Title: a.trf("Install Kodo Update v%s", "安装 Kodo 更新 v%s", v), Icon: IconDownload, Action: func() {
+			a.InstallUpdate()
+			c.Toast(a.trf("Downloading Kodo v%s…", "正在下载 Kodo v%s…", v))
+		}})
+	}
+	if a.UpdatePhase == "installed" {
+		actions = append(actions, paletteItem{Category: qCat, Title: a.trf("Restart to Apply Update v%s", "重启以应用更新 v%s", a.UpdateInstalled), Icon: IconRefresh, Action: func() {
+			a.RestartToApplyUpdate()
+		}})
+	}
 	for _, act := range actions {
 		if matches(act.Title, act.Meta, act.Category) {
 			items = append(items, act)

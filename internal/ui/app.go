@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/OpenKodo/kodo/internal/agent"
+	"github.com/OpenKodo/kodo/internal/update"
 	"github.com/OpenKodo/kodo/internal/worktree"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -197,6 +198,16 @@ type App struct {
 	browserWV  *mygo.WebView
 	artifactWV *mygo.WebView
 	BrowserURL string
+
+	// Self-update state (GitHub Releases of OpenKodo/kodo)
+	UpdateClient     *update.Client
+	UpdateRelease    *update.Release
+	UpdatePhase      string // "", "checking", "uptodate", "available", "downloading", "installed", "error"
+	UpdateLatest     string
+	UpdateInstalled  string
+	UpdateReleaseURL string
+	UpdateError      string
+	UpdateProgress   int
 
 	// Full-Window Settings Center (⌘,) & Command Palette (⌘K) & Session Creation
 	SettingsOpen       bool

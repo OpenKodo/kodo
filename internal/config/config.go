@@ -140,6 +140,7 @@ type Config struct {
 	AutonomyMode string `json:"autonomy_mode"` // ask | auto | turbo
 	DarkTheme    bool   `json:"dark_theme"`
 	AutoApprove  bool   `json:"auto_approve"`
+	AutoUpdate   bool   `json:"auto_update"`
 
 	// 30-Day OpenKodo Browser Sign-In Session State
 	AuthEmail         string    `json:"auth_email,omitempty"`
@@ -346,6 +347,7 @@ func Default() *Config {
 		RouterMode:           "openkodo:" + DefaultPrimaryModelID,
 		AutonomyMode:         "auto",
 		DarkTheme:            false,
+		AutoUpdate:           true,
 		Providers:            DefaultProviders(key, DefaultBaseURL),
 		FavoriteModels:       []string{},
 		ReasoningEffort:      "high",
