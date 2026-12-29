@@ -17,6 +17,16 @@
 
 Prebuilt binaries for **macOS** (Apple Silicon & Intel `.dmg` / `.zip`), **Linux** (`amd64` & `arm64` `.tar.gz`), and **Windows** (`amd64` & `arm64` `.zip`) are automatically built and published by GitHub Actions on the [**Releases**](https://github.com/OpenKodo/kodo/releases) page.
 
+### Auto-Update from GitHub Releases
+
+Kodo updates itself directly from the public [**GitHub Releases**](https://github.com/OpenKodo/kodo/releases) of `OpenKodo/kodo`:
+
+- **On launch (default on)**: checks the latest release, downloads the archive matching your OS/architecture, verifies its SHA-256 against the release's `SHA256SUMS.txt`, and installs it in place. Restart Kodo to run the new version.
+- **Settings → General → Updates**: shows the installed version, toggles automatic updates, checks for updates now, installs a release, and restarts to apply it. Also available via `⌘K → Check for Updates`.
+- **CLI**: `kodo version` prints the installed version, `kodo update --check` reports whether a newer release exists, and `kodo update` downloads and installs it.
+
+If Kodo lives in a location your user cannot write to (for example `/Applications` without permission or a system package path), install the release archive or `.dmg` from the Releases page instead; automatic installation surfaces the permission error in the Updates section.
+
 ---
 
 ## Benchmark Highlights (`make bench` · `CGO_ENABLED=0`)
