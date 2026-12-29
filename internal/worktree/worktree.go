@@ -21,15 +21,17 @@ type DiffStat struct {
 }
 
 type Checkpoint struct {
-	ID           string    `json:"id"`
-	Label        string    `json:"label"`
-	CreatedAt    time.Time `json:"created_at"`
-	RefHash      string    `json:"ref_hash,omitempty"`
-	TreeHash     string    `json:"tree_hash,omitempty"`
-	BackupDir    string    `json:"backup_dir,omitempty"` // fallback for non-git workspaces
-	IsStash      bool      `json:"is_stash,omitempty"`
-	TurnIndex    int       `json:"turn_index"`
-	MessageCount int       `json:"message_count"`
+	ID               string    `json:"id"`
+	Label            string    `json:"label"`
+	CreatedAt        time.Time `json:"created_at"`
+	RefHash          string    `json:"ref_hash,omitempty"`
+	TreeHash         string    `json:"tree_hash,omitempty"`
+	BackupDir        string    `json:"backup_dir,omitempty"` // fallback for non-git workspaces
+	IsStash          bool      `json:"is_stash,omitempty"`
+	TurnIndex        int       `json:"turn_index"`
+	MessageCount     int       `json:"message_count"`
+	IgnoredFiles     []string  `json:"ignored_files,omitempty"`     // ignored files present before the turn
+	IgnoredTruncated bool      `json:"ignored_truncated,omitempty"` // ignored list incomplete: skip destructive cleanup
 }
 
 // IsGitRepo reports whether dir sits inside a git work tree.
@@ -345,15 +347,42 @@ func createGitTreeSnapshot(root, label string, turnIdx, msgCount int) (Checkpoin
 	if len(short) > 7 {
 		short = short[:7]
 	}
+	ignored, ignoredTruncated := snapshotIgnoredPaths(root)
 	return Checkpoint{
-		ID:           "#" + short,
-		Label:        label,
-		CreatedAt:    time.Now(),
-		RefHash:      commitHash,
-		TreeHash:     treeHash,
-		TurnIndex:    turnIdx,
-		MessageCount: msgCount,
+		ID:               "#" + short,
+		Label:            label,
+		CreatedAt:        time.Now(),
+		RefHash:          commitHash,
+		TreeHash:         treeHash,
+		TurnIndex:        turnIdx,
+		MessageCount:     msgCount,
+		IgnoredFiles:     ignored,
+		IgnoredTruncated: ignoredTruncated,
 	}, nil
+}
+
+const maxSnapshotIgnoredPaths = 5000
+
+// snapshotIgnoredPaths records ignored files and ignored directories (trailing "/")
+// present at snapshot time so rollback can tell them apart from paths created during the
+// turn. --directory collapses ignored directories (node_modules/, target/, .venv/) to a
+// single entry, and -z keeps names with spaces or non-ASCII characters unquoted.
+func snapshotIgnoredPaths(root string) ([]string, bool) {
+	out, err := runGit(root, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z")
+	if err != nil {
+		return nil, false
+	}
+	var paths []string
+	for _, entry := range strings.Split(out, "\x00") {
+		if entry == "" {
+			continue
+		}
+		if len(paths) >= maxSnapshotIgnoredPaths {
+			return nil, true
+		}
+		paths = append(paths, entry)
+	}
+	return paths, false
 }
 
 // RollbackCheckpoint restores the working directory to the exact captured snapshot state,
@@ -383,26 +412,49 @@ func RollbackCheckpoint(dir string, cp Checkpoint) error {
 				keepSet[line] = true
 			}
 		}
-
-		// 1. Delete untracked non-ignored files added after the snapshot
-		if untracked, err := runGit(root, "ls-files", "--others", "--exclude-standard"); err == nil {
-			for _, rel := range strings.Split(strings.TrimSpace(untracked), "\n") {
-				rel = strings.TrimSpace(rel)
-				if rel == "" || strings.HasPrefix(rel, ".kodo-worktrees/") || keepSet[rel] {
-					continue
-				}
-				removeFileAndEmptyParents(root, filepath.Join(root, rel))
+		var ignoredDirPrefixes []string
+		for _, rel := range cp.IgnoredFiles {
+			if strings.HasSuffix(rel, "/") {
+				ignoredDirPrefixes = append(ignoredDirPrefixes, rel)
+			} else {
+				keepSet[rel] = true
 			}
 		}
-
-		// 2. Delete tracked files that were not present in the snapshot
-		if tracked, err := runGit(root, "ls-files"); err == nil {
-			for _, rel := range strings.Split(strings.TrimSpace(tracked), "\n") {
-				rel = strings.TrimSpace(rel)
-				if rel == "" || keepSet[rel] {
-					continue
+		shouldKeep := func(rel string) bool {
+			if keepSet[rel] {
+				return true
+			}
+			for _, prefix := range ignoredDirPrefixes {
+				if strings.HasPrefix(rel, prefix) {
+					return true
 				}
-				removeFileAndEmptyParents(root, filepath.Join(root, rel))
+			}
+			return false
+		}
+
+		// 1. Delete untracked non-ignored files added after the snapshot.
+		// When the ignored-file list was truncated we cannot distinguish pre-existing
+		// ignored files from new ones, so skip the destructive cleanup entirely.
+		if !cp.IgnoredTruncated {
+			if untracked, err := runGit(root, "ls-files", "--others", "--exclude-standard"); err == nil {
+				for _, rel := range strings.Split(strings.TrimSpace(untracked), "\n") {
+					rel = strings.TrimSpace(rel)
+					if rel == "" || strings.HasPrefix(rel, ".kodo-worktrees/") || shouldKeep(rel) {
+						continue
+					}
+					removeFileAndEmptyParents(root, filepath.Join(root, rel))
+				}
+			}
+
+			// 2. Delete tracked files that were not present in the snapshot
+			if tracked, err := runGit(root, "ls-files"); err == nil {
+				for _, rel := range strings.Split(strings.TrimSpace(tracked), "\n") {
+					rel = strings.TrimSpace(rel)
+					if rel == "" || shouldKeep(rel) {
+						continue
+					}
+					removeFileAndEmptyParents(root, filepath.Join(root, rel))
+				}
 			}
 		}
 
