@@ -12,6 +12,7 @@ import (
 	"github.com/OpenKodo/kodo/internal/gateway"
 	"github.com/OpenKodo/kodo/internal/mcp"
 	"github.com/OpenKodo/kodo/internal/skills"
+	"github.com/OpenKodo/kodo/internal/update"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -24,7 +25,7 @@ type settingsNavItem struct {
 }
 
 var settingsSections = []settingsNavItem{
-	{"general", "General", "通用设置", "language shortcut autonomy allowlist 语言 快捷键 bahasa pintasan izin otonomi", IconSliders},
+	{"general", "General", "通用设置", "language shortcut autonomy allowlist update github version 语言 快捷键 更新 升级 版本 bahasa pintasan izin otonomi pembaruan versi", IconSliders},
 	{"providers", "Providers & Models", "模型与供应商", "api key custom openai anthropic deepseek gemini ollama 供应商 模型 penyedia model kunci api", IconKey},
 	{"router", "Context & KV Cache", "上下文与缓存", "kv cache dedup reasoning compaction escalation 缓存 推理 konteks cache pemadatan", IconBolt},
 	{"agents", "Sub-Agents", "并行子代理", "profiles architect debugger reviewer explorer 子代理 sub-agen agen", IconUser},
@@ -111,7 +112,7 @@ func (a *App) renderSettingsCenter(c *ui.Context, p Palette) {
 				ui.Row(c).FillWidth().Height(36).Padding(0, 14).
 					BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, "Kodo v0.5.1 · Pure Go GPU").Font(monoFont).FontSize(10).TextColor(p.Faint)
+						ui.Text(c, fmt.Sprintf("Kodo %s · Pure Go GPU", update.DisplayVersion(update.Version))).Font(monoFont).FontSize(10).TextColor(p.Faint)
 						ui.Text(c, "Esc").Font(monoFont).FontSize(10).TextColor(p.Faint)
 					})
 			})
@@ -280,6 +281,8 @@ func (a *App) renderSettingsGeneral(c *ui.Context, p Palette) {
 			})
 		})
 	})
+
+	a.renderSettingsUpdates(c, p)
 }
 
 // 2. MULTI-PROVIDER & CUSTOM PROVIDER STUDIO (2-column Provider List + Detail & Model Manager)

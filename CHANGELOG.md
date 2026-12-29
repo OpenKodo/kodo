@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Highlights
+- **Auto-Update from GitHub Releases**: Kodo checks `OpenKodo/kodo` GitHub Releases on launch (configurable in `Settings → General → Updates`), downloads the platform archive, verifies it against the release's `SHA256SUMS.txt`, and installs it over the current binary or `Kodo.app` bundle. Includes `kodo update [--check]` / `kodo version` CLI commands, checksum-verified installs, and release builds now stamp their version for update comparison.
+
 ## v0.5.1 (2026-12-28) — Security & Credential Hardening Release
 
 ### Security Fixes

@@ -34,6 +34,7 @@ jobs:
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ github.event.inputs.version }}" ]]; then
             RAW_VER="${{ github.event.inputs.version }}"
           fi
+          RAW_VER="${RAW_VER#v}"
           chmod +x ./scripts/package-macos.sh
           mkdir -p release-assets
 
@@ -73,6 +74,7 @@ jobs:
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ github.event.inputs.version }}" ]]; then
             RAW_VER="${{ github.event.inputs.version }}"
           fi
+          RAW_VER="${RAW_VER#v}"
           mkdir -p release-assets
 
           GHOSTTY_SO="$(go run ./scripts/resolve-ghostty-lib.go 2>/dev/null || true)"
@@ -80,7 +82,7 @@ jobs:
           for ARCH in amd64 arm64; do
             STAGE="dist/kodo-${RAW_VER}-linux-${ARCH}"
             mkdir -p "${STAGE}"
-            GOOS=linux GOARCH="${ARCH}" go build -ldflags="-s -w" -o "${STAGE}/kodo" ./cmd/kodo
+            GOOS=linux GOARCH="${ARCH}" go build -ldflags="-s -w -X github.com/OpenKodo/kodo/internal/update.Version=${RAW_VER}" -o "${STAGE}/kodo" ./cmd/kodo
             cp LICENSE README.md assets/icon-1024.png "${STAGE}/"
             if [[ "${ARCH}" == "amd64" && -n "${GHOSTTY_SO}" && -f "${GHOSTTY_SO}" ]]; then
               cp -f "${GHOSTTY_SO}" "${STAGE}/$(basename "${GHOSTTY_SO}")"
@@ -124,6 +126,7 @@ jobs:
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${{ github.event.inputs.version }}" ]]; then
             RAW_VER="${{ github.event.inputs.version }}"
           fi
+          RAW_VER="${RAW_VER#v}"
           mkdir -p release-assets
 
           GHOSTTY_DLL="$(go run ./scripts/resolve-ghostty-lib.go 2>/dev/null || true)"
@@ -131,7 +134,7 @@ jobs:
           for ARCH in amd64 arm64; do
             STAGE="dist/kodo-${RAW_VER}-windows-${ARCH}"
             mkdir -p "${STAGE}"
-            GOOS=windows GOARCH="${ARCH}" go build -ldflags="-s -w -H=windowsgui" -o "${STAGE}/kodo.exe" ./cmd/kodo
+            GOOS=windows GOARCH="${ARCH}" go build -ldflags="-s -w -H=windowsgui -X github.com/OpenKodo/kodo/internal/update.Version=${RAW_VER}" -o "${STAGE}/kodo.exe" ./cmd/kodo
             cp LICENSE README.md assets/icon-1024.png "${STAGE}/"
             if [[ "${ARCH}" == "amd64" && -n "${GHOSTTY_DLL}" && -f "${GHOSTTY_DLL}" ]]; then
               cp -f "${GHOSTTY_DLL}" "${STAGE}/$(basename "${GHOSTTY_DLL}")"
