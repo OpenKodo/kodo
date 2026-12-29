@@ -3125,6 +3125,10 @@ func (e *Engine) runSubagent(ctx context.Context, workspace string, rc *tools.Re
 			return fmt.Sprintf("[Sub-Agent: %s]\n%s", a.Role, res.Content), nil
 		}
 		for _, tc := range res.ToolCalls {
+			if !tools.IsReadOnlyTool(tc.Function.Name) {
+				msgs = append(msgs, gateway.Message{Role: "tool", ToolCallID: tc.ID, Name: tc.Function.Name, Content: "ERROR: tool " + tc.Function.Name + " is not available to read-only sub-agents."})
+				continue
+			}
 			execRes, toolErr := tools.Execute(subCtx, workspace, rc, tc.Function.Name, tc.Function.Arguments)
 			out := execRes.Output
 			if toolErr != nil {

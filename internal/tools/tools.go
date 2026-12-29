@@ -303,13 +303,21 @@ func Definitions() []gateway.ToolDef {
 	}
 }
 
+// IsReadOnlyTool reports whether name is part of the safe read-only tool subset used by sub-agents.
+func IsReadOnlyTool(name string) bool {
+	switch name {
+	case "list_files", "read_file", "grep_search", "read_skill":
+		return true
+	}
+	return false
+}
+
 // ReadOnlyDefinitions returns the safe read-only tool subset for parallel sub-agents.
 func ReadOnlyDefinitions() []gateway.ToolDef {
 	all := Definitions()
 	var out []gateway.ToolDef
 	for _, d := range all {
-		switch d.Function.Name {
-		case "list_files", "read_file", "grep_search", "read_skill":
+		if IsReadOnlyTool(d.Function.Name) {
 			out = append(out, d)
 		}
 	}
