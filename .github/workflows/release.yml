@@ -83,7 +83,10 @@ jobs:
             STAGE="dist/kodo-${RAW_VER}-linux-${ARCH}"
             mkdir -p "${STAGE}"
             GOOS=linux GOARCH="${ARCH}" go build -ldflags="-s -w -X github.com/OpenKodo/kodo/internal/update.Version=${RAW_VER}" -o "${STAGE}/kodo" ./cmd/kodo
-            cp LICENSE README.md assets/icon-1024.png "${STAGE}/"
+            cp LICENSE README.md "${STAGE}/"
+            cp -R assets/icons "${STAGE}/icons"
+            cp scripts/install-linux.sh "${STAGE}/install.sh"
+            chmod +x "${STAGE}/install.sh"
             if [[ "${ARCH}" == "amd64" && -n "${GHOSTTY_SO}" && -f "${GHOSTTY_SO}" ]]; then
               cp -f "${GHOSTTY_SO}" "${STAGE}/$(basename "${GHOSTTY_SO}")"
             fi
@@ -93,7 +96,7 @@ jobs:
               "Name=Kodo" \
               "Comment=Native GPU AI Agent IDE" \
               "Exec=kodo" \
-              "Icon=icon-1024" \
+              "Icon=kodo" \
               "Terminal=false" \
               "Categories=Development;IDE;" > "${STAGE}/kodo.desktop"
             tar -C dist -czf "release-assets/kodo-${RAW_VER}-linux-${ARCH}.tar.gz" "kodo-${RAW_VER}-linux-${ARCH}"
