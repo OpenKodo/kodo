@@ -17,6 +17,8 @@
 
 Prebuilt binaries for **macOS** (Apple Silicon & Intel `.dmg` / `.zip`), **Linux** (`amd64` & `arm64` `.tar.gz`), and **Windows** (`amd64` & `arm64` `.zip`) are automatically built and published by GitHub Actions on the [**Releases**](https://github.com/OpenKodo/kodo/releases) page.
 
+On **Linux**, extract the archive and run `./install.sh` to install the binary, desktop entry, and app icon under `~/.local` (`PREFIX=/usr/local ./install.sh` installs to another prefix).
+
 ### Auto-Update from GitHub Releases
 
 Kodo updates itself directly from the public [**GitHub Releases**](https://github.com/OpenKodo/kodo/releases) of `OpenKodo/kodo`:
