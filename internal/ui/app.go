@@ -948,18 +948,29 @@ func (a *App) handleGlobalShortcuts(c *ui.Context) {
 	}
 }
 
+func (a *App) workbenchContentWidth(c *ui.Context) (availW, dockMin float32, autoStackDock bool) {
+	winW, _ := c.Size()
+	availW = winW
+	if a.ShowSidebar {
+		availW -= min(max(a.SidebarWidth, 216), 360)
+	}
+	dockMin = max(float32(360), 292+c.TitleBar().Right)
+	autoStackDock = availW < 420+dockMin
+	return availW, dockMin, autoStackDock
+}
+
 func (a *App) renderWorkbenchLayout(c *ui.Context, p Palette) {
 	t := a.Engine.ActiveThread()
+	_, dockMin, autoStackDock := a.workbenchContentWidth(c)
 
 	renderCenterAndDock := func() {
-		if a.DockOpen && a.DockMaximized {
+		if a.DockOpen && (a.DockMaximized || autoStackDock) {
 			ui.Column(c).Fill().MinWidth(0).MinHeight(0).Children(func() {
 				a.renderWorkbenchDock(c, p, t)
 			})
 			return
 		}
 		if a.DockOpen {
-			dockMin := max(float32(360), 292+c.TitleBar().Right)
 			if a.DockWidth < dockMin {
 				a.DockWidth = dockMin
 			}

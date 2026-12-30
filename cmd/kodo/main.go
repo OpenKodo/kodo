@@ -65,9 +65,9 @@ func main() {
 
 	mygo.App.WhenReady(func() {
 		win = mygo.NewWindow(mygo.WindowOptions{
-			Title:                "Kodo",
-			Width:                1320,
-			Height:               840,
+			Title:  "Kodo",
+			Width:  1320,
+			Height: 840,
 			// 700 holds the 3-pane layout minimum (sidebar 216 + divider 1 + chat 480).
 			// A larger minimum makes tiling compositors that ignore size hints
 			// (e.g. Hyprland) stretch a wider surface into a narrower tile and squish the UI.

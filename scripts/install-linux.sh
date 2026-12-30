@@ -4,10 +4,15 @@
 set -euo pipefail
 
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PREFIX="${PREFIX:-$HOME/.local}"
+DEFAULT_PREFIX="$HOME/.local"
+PREFIX="${PREFIX:-$DEFAULT_PREFIX}"
 APP_DIR="$PREFIX/opt/kodo"
 BIN_DIR="$PREFIX/bin"
-DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
+if [[ "$PREFIX" == "$DEFAULT_PREFIX" ]]; then
+  DATA_DIR="${XDG_DATA_HOME:-$PREFIX/share}"
+else
+  DATA_DIR="$PREFIX/share"
+fi
 APPS_DIR="$DATA_DIR/applications"
 ICON_ROOT="$DATA_DIR/icons/hicolor"
 
@@ -38,8 +43,9 @@ elif [[ -f "$SRC_DIR/icon-1024.png" ]]; then
   install -m 0644 "$SRC_DIR/icon-1024.png" "$ICON_ROOT/1024x1024/apps/kodo.png"
 fi
 
-# Point the desktop entry at the installed binary and icon name.
-sed "s|^Exec=.*|Exec=\"$APP_DIR/kodo\"|" "$SRC_DIR/kodo.desktop" > "$APPS_DIR/kodo.desktop"
+# Point the desktop entry at the installed binary and icon name without sed delimiter fragility.
+awk -v exec_path="$APP_DIR/kodo" '/^Exec=/ { print "Exec=\"" exec_path "\""; next } { print }' \
+  "$SRC_DIR/kodo.desktop" > "$APPS_DIR/kodo.desktop"
 chmod 0644 "$APPS_DIR/kodo.desktop"
 
 if command -v update-desktop-database >/dev/null 2>&1; then

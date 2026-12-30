@@ -194,3 +194,46 @@ func TestWindowsCaptionButtonsNeverOverlapTopToolbars(t *testing.T) {
 		t.Fatalf("maximized workbench dock header overlapped Windows caption buttons: rightEdge=%.1f > %.1f", rightEdge, float32(maxAllowedRight))
 	}
 }
+
+func TestNarrowTiledWindowDockAutoStacksWithoutOverflow(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	cfg := config.Default()
+	engine := agent.NewEngine(cfg, nil)
+	engine.Store = &store.SessionStore{Path: filepath.Join(t.TempDir(), "sessions.json")}
+	defer engine.CloseAll()
+
+	app := NewApp(engine)
+	closeDockLabel := "Close Dock (" + kbdModAlt("B") + ")"
+
+	// 1. Hyprland 774x938 half-screen Wayland tile (#19 / #20): opening Dock must auto-stack cleanly without off-screen overflow.
+	ttLinux := ui.NewTester(app.Render, 774, 938)
+	app.OpenDock(DockChanges)
+	ttLinux.Frame()
+	closeBtn, ok := ttLinux.Find(closeDockLabel)
+	if !ok || closeBtn.W <= 0 {
+		t.Fatalf("expected visible %q button in 774px tiled Dock header, got ok=%v rect=%+v", closeDockLabel, ok, closeBtn)
+	}
+	if rightEdge := closeBtn.X + closeBtn.W; rightEdge > 774 {
+		t.Fatalf("774px tiled Dock Close button overflowed window right edge: %.1f > 774", rightEdge)
+	}
+	if err := ttLinux.Click(closeDockLabel); err != nil {
+		t.Fatalf("failed clicking %q in 774px tiled window: %v", closeDockLabel, err)
+	}
+	ttLinux.Frame()
+	if app.DockOpen {
+		t.Fatal("expected DockOpen=false after clicking Close Dock in 774px tiled window")
+	}
+
+	// 2. Minimum 700x620 window on Windows with 138px caption buttons: Close Dock must stay <= 562px.
+	ttWin := ui.NewTester(app.Render, 700, 620)
+	ttWin.SetTitleBar(ui.TitleBar{Height: 44, Left: 0, Right: 138, Bottom: 44})
+	app.OpenDock(DockTerminal)
+	ttWin.Frame()
+	closeWinBtn, ok := ttWin.Find(closeDockLabel)
+	if !ok || closeWinBtn.W <= 0 {
+		t.Fatalf("expected visible %q button in 700px Windows Dock header, got ok=%v rect=%+v", closeDockLabel, ok, closeWinBtn)
+	}
+	if rightEdge := closeWinBtn.X + closeWinBtn.W; rightEdge > 700-138 {
+		t.Fatalf("700px Windows Dock Close button overlapped caption buttons: %.1f > 562", rightEdge)
+	}
+}

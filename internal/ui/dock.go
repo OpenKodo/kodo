@@ -57,14 +57,16 @@ func (a *App) renderWorkbenchDock(c *ui.Context, p Palette, t *agent.Thread) {
 		BorderWidth(0, 0, 0, 1).BorderColor(p.Border).Children(func() {
 
 		// Unified 44px Dock Header Bar: TitleBar-safe across macOS/Windows/Linux + compact icon tabs
+		availW, dockMin, autoStackDock := a.workbenchContentWidth(c)
+		fullPane := a.DockMaximized || autoStackDock
 		leftPad := float32(10)
-		if a.DockMaximized {
+		if fullPane && !a.ShowSidebar {
 			leftPad = titleBarLeftInset(c, 10, 78)
 		}
 		rightPad := titleBarRightInset(c, 10)
-		headerW := max(a.DockWidth, 292+c.TitleBar().Right)
-		if a.DockMaximized {
-			headerW, _ = c.Size()
+		headerW := max(a.DockWidth, dockMin)
+		if fullPane {
+			headerW = availW
 		}
 		compactActiveTab := (headerW - leftPad - rightPad) < 365
 		ui.Row(c).FillWidth().Height(44).Padding(0, rightPad, 0, leftPad).Background(p.Canvas).
@@ -93,14 +95,16 @@ func (a *App) renderWorkbenchDock(c *ui.Context, p Palette, t *agent.Thread) {
 			})
 
 			ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(2).Children(func() {
-				maxIcon := IconMaximize
-				maxTip := "Maximize Dock (" + kbdModAlt("F") + ")"
-				if a.DockMaximized {
-					maxIcon = IconMinimize
-					maxTip = "Restore Side-by-Side Split (" + kbdModAlt("F") + ")"
-				}
-				if iconBtn(c, p, maxIcon, 12.5, a.DockMaximized, maxTip).Clicked() {
-					a.DockMaximized = !a.DockMaximized
+				if !autoStackDock {
+					maxIcon := IconMaximize
+					maxTip := "Maximize Dock (" + kbdModAlt("F") + ")"
+					if a.DockMaximized {
+						maxIcon = IconMinimize
+						maxTip = "Restore Side-by-Side Split (" + kbdModAlt("F") + ")"
+					}
+					if iconBtn(c, p, maxIcon, 12.5, a.DockMaximized, maxTip).Clicked() {
+						a.DockMaximized = !a.DockMaximized
+					}
 				}
 				if iconBtn(c, p, IconX, 13, false, "Close Dock ("+kbdModAlt("B")+")").Clicked() {
 					a.DockOpen = false
