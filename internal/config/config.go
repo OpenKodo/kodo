@@ -120,14 +120,14 @@ type SkillSourceConfig struct {
 }
 
 type UISettings struct {
-	FontSize    float32 `json:"font_size"`             // 12..16 (default 14.0)
-	UIFont      string  `json:"ui_font,omitempty"`     // system | editorial | developer
-	CodeFont    string  `json:"code_font,omitempty"`   // sf-mono | jetbrains | menlo
-	ChatWidth   string  `json:"chat_width"`            // compact | standard | wide | full
-	ToolExpand  string  `json:"tool_expand"`           // auto | expanded | folded
-	SidebarMode string  `json:"sidebar_mode"`          // projects | simple | triage
-	DockWidth   float32 `json:"dock_width"`            // default 460
-	Language    string  `json:"language"`              // en | zh | id
+	FontSize    float32 `json:"font_size"`           // 12..16 (default 14.0)
+	UIFont      string  `json:"ui_font,omitempty"`   // system | editorial | developer
+	CodeFont    string  `json:"code_font,omitempty"` // sf-mono | jetbrains | menlo
+	ChatWidth   string  `json:"chat_width"`          // compact | standard | wide | full
+	ToolExpand  string  `json:"tool_expand"`         // auto | expanded | folded
+	SidebarMode string  `json:"sidebar_mode"`        // projects | simple | triage
+	DockWidth   float32 `json:"dock_width"`          // default 460
+	Language    string  `json:"language"`            // en | zh | id
 }
 
 type Config struct {
@@ -153,9 +153,9 @@ type Config struct {
 	Providers          []ProviderConfig `json:"providers,omitempty"`
 	FavoriteModels     []string         `json:"favorite_models,omitempty"`
 	CollapsedProviders []string         `json:"collapsed_providers,omitempty"`
-	ReasoningEffort    string           `json:"reasoning_effort,omitempty"`     // none | low | medium | high | max
-	ArchitectMode      bool             `json:"architect_mode,omitempty"`       // Plan with ArchitectModelRef -> Execute with RouterMode
-	ArchitectModelRef  string           `json:"architect_model_ref,omitempty"`  // Optional "providerID:modelID" for Turn 1 architecture planning
+	ReasoningEffort    string           `json:"reasoning_effort,omitempty"`    // none | low | medium | high | max
+	ArchitectMode      bool             `json:"architect_mode,omitempty"`      // Plan with ArchitectModelRef -> Execute with RouterMode
+	ArchitectModelRef  string           `json:"architect_model_ref,omitempty"` // Optional "providerID:modelID" for Turn 1 architecture planning
 
 	// Chat & Context Cache behavior
 	SendShortcut         string `json:"send_shortcut,omitempty"`  // enter | cmd_enter

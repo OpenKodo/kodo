@@ -55,128 +55,129 @@ func (a *App) renderTopSessionStrip(c *ui.Context, p Palette, t *agent.Thread) {
 		Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(10).DragWindow().Children(func() {
 
 		// Left: TitleBar-safe Sidebar + Back/Forward controls when collapsed, plus session breadcrumb (hidden on empty draft!)
-			ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(6).Children(func() {
-				if !a.ShowSidebar {
+		ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(6).Children(func() {
+			if !a.ShowSidebar {
 				if iconBtn(c, p, IconSidebar, 14, false, "Show sidebar ("+kbdMod("B")+")").Clicked() {
-						a.ShowSidebar = true
-					}
+					a.ShowSidebar = true
+				}
 				backBtn := iconBtn(c, p, IconChevronLeft, 14, false, "Previous session ("+kbdMod("[")+")")
-					if !a.CanNavBack() {
-						backBtn.Opacity(0.35)
-					} else if backBtn.Clicked() {
-						a.NavBack()
-					}
+				if !a.CanNavBack() {
+					backBtn.Opacity(0.35)
+				} else if backBtn.Clicked() {
+					a.NavBack()
+				}
 				fwdBtn := iconBtn(c, p, IconChevronRight, 14, false, "Next session ("+kbdMod("]")+")")
-					if !a.CanNavForward() {
-						fwdBtn.Opacity(0.35)
-					} else if fwdBtn.Clicked() {
-						a.NavForward()
-					}
+				if !a.CanNavForward() {
+					fwdBtn.Opacity(0.35)
+				} else if fwdBtn.Clicked() {
+					a.NavForward()
 				}
-				if isEmptyDraft {
-					return
-				}
+			}
+			if isEmptyDraft {
+				return
+			}
 
-				wsName := filepath.Base(projectGroupKey(t, t.Workspace))
-				ui.Text(c, wsName+" /").FontSize(12.5).TextColor(p.MutedForeground).SingleLine()
+			wsName := filepath.Base(projectGroupKey(t, t.Workspace))
+			ui.Text(c, wsName+" /").FontSize(12.5).TextColor(p.MutedForeground).SingleLine()
 
-				if a.RenameOpen {
-					ui.Row(c).Height(28).Padding(0, 8).Radius(6).Background(p.Card).Border(1, p.BorderStrong).
-						AlignItems(ui.Center).Children(func() {
-							in := ui.TextInputBase(c, &a.RenameDraft).Width(210).FontSize(13).FontWeight(600).
-								TextColor(p.Foreground).AutoFocus()
-							in.OnTextKey(func(k ui.TextKey) bool {
-								if k.Key == ui.KeyEscape {
-									a.RenameOpen = false
-									return true
-								}
-								return false
-							})
-							if in.Submitted() {
-								a.Engine.RenameThread(t.ID, a.RenameDraft)
-								a.RenameOpen = false
-							}
-						})
-				} else {
-					titleBox := ui.Box(c).Padding(3, 6).Radius(6).Cursor(ui.CursorPointer)
-					if titleBox.Hovered() {
-						titleBox.Background(p.Muted)
-					}
-					titleBox.Children(func() {
-						ui.Text(c, t.Title).FontSize(13).FontWeight(600).TextColor(p.Foreground).MaxLines(1)
+			if a.RenameOpen {
+				ui.Row(c).Height(28).Padding(0, 8).Radius(6).Background(p.Card).Border(1, p.BorderStrong).
+					AlignItems(ui.Center).Children(func() {
+					in := ui.TextInputBase(c, &a.RenameDraft).Width(210).FontSize(13).FontWeight(600).
+						TextColor(p.Foreground).AutoFocus()
+					in.OnTextKey(func(k ui.TextKey) bool {
+						if k.Key == ui.KeyEscape {
+							a.RenameOpen = false
+							return true
+						}
+						return false
 					})
-					if titleBox.Clicked() {
-						a.RenameDraft = t.Title
-						a.RenameOpen = true
+					if in.Submitted() {
+						a.Engine.RenameThread(t.ID, a.RenameDraft)
+						a.RenameOpen = false
 					}
-				}
-
-				starIcon := IconStar
-				starCol := p.Faint
-				if t.Favorite {
-					starIcon = IconStarFilled
-					starCol = p.Working
-				}
-				favBtn := ui.Box(c).Size(24, 24).Radius(6).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Tooltip("Toggle favorite")
-				if favBtn.Hovered() {
-					favBtn.Background(p.Muted)
-				}
-				favBtn.Children(func() {
-					ui.Icon(c, starIcon).Size(12.5, 12.5).TextColor(starCol)
 				})
-				if favBtn.Clicked() {
-					a.Engine.ToggleFavoriteThread(t.ID)
+			} else {
+				titleBox := ui.Box(c).Padding(3, 6).Radius(6).Cursor(ui.CursorPointer)
+				if titleBox.Hovered() {
+					titleBox.Background(p.Muted)
 				}
+				titleBox.Children(func() {
+					ui.Text(c, t.Title).FontSize(13).FontWeight(600).TextColor(p.Foreground).MaxLines(1)
+				})
+				if titleBox.Clicked() {
+					a.RenameDraft = t.Title
+					a.RenameOpen = true
+				}
+			}
 
-				if t.IsolatedWorktree {
-					ui.Row(c).Height(20).Padding(0, 7).Radius(5).Background(p.Canvas).
-						AlignItems(ui.Center).Gap(4).Shrink(0).Children(func() {
-							ui.Icon(c, IconGitBranch).Size(10.5, 10.5).TextColor(p.MutedForeground)
-							ui.Text(c, t.Branch).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).SingleLine()
-						})
-				} else if t.Host != "" && t.Host != "local" {
-					ui.Row(c).Height(20).Padding(0, 7).Radius(5).Background(p.Canvas).
-						AlignItems(ui.Center).Gap(4).Shrink(0).Children(func() {
-							ui.Icon(c, IconServer).Size(10.5, 10.5).TextColor(p.MutedForeground)
-							ui.Text(c, t.Host).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).SingleLine()
-						})
-				}
+			starIcon := IconStar
+			starCol := p.Faint
+			if t.Favorite {
+				starIcon = IconStarFilled
+				starCol = p.Working
+			}
+			favBtn := ui.Box(c).Size(24, 24).Radius(6).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Tooltip("Toggle favorite")
+			if favBtn.Hovered() {
+				favBtn.Background(p.Muted)
+			}
+			favBtn.Children(func() {
+				ui.Icon(c, starIcon).Size(12.5, 12.5).TextColor(starCol)
 			})
+			if favBtn.Clicked() {
+				a.Engine.ToggleFavoriteThread(t.ID)
+			}
 
-			// Right: Pure Chat & Workspace Dock Strip (Quota moved cleanly to Sidebar Account Footer — zero domain mixing!)
-			ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(2).Children(func() {
-				if !isEmptyDraft {
-				if iconBtn(c, p, IconSearch, 13.5, a.ChatSearchOpen, "Find in conversation ("+kbdMod("F")+")").Clicked() {
-						a.ChatSearchOpen = !a.ChatSearchOpen
-					}
-				}
-
-				if !a.DockOpen {
-					if !isEmptyDraft {
-						ui.Box(c).Width(1).Height(14).Background(p.Border).MarginX(3)
-					}
-					hasChanges := t != nil && (len(t.ChangedFiles) > 0 || t.AddLines > 0 || t.DelLines > 0)
-					for _, dt := range allDockTabs {
-						tab := dt
-						b := ui.Box(c).Size(27, 27).Radius(6).AlignItems(ui.Center).Justify(ui.Center).
-							Cursor(ui.CursorPointer).Tooltip(tab.Label + " Dock")
-						if b.Hovered() {
-							b.Background(p.Muted)
-						}
-						b.Children(func() {
-							ui.Icon(c, tab.Icon).Size(13.5, 13.5).TextColor(p.MutedForeground)
-							if tab.Kind == DockChanges && hasChanges {
-								ui.Box(c).Size(5, 5).Radius(2.5).Background(p.Ember).
-									Attach(ui.AnchorTopRight, ui.AnchorTopRight).Margin(4, 4, 0, 0)
-							}
-						})
-						if b.Clicked() {
-							a.OpenDock(tab.Kind)
-						}
-					}
-				}
-			})
+			if t.IsolatedWorktree {
+				ui.Row(c).Height(20).Padding(0, 7).Radius(5).Background(p.Canvas).
+					AlignItems(ui.Center).Gap(4).Shrink(0).Children(func() {
+					ui.Icon(c, IconGitBranch).Size(10.5, 10.5).TextColor(p.MutedForeground)
+					ui.Text(c, t.Branch).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).SingleLine()
+				})
+			} else if t.Host != "" && t.Host != "local" {
+				ui.Row(c).Height(20).Padding(0, 7).Radius(5).Background(p.Canvas).
+					AlignItems(ui.Center).Gap(4).Shrink(0).Children(func() {
+					ui.Icon(c, IconServer).Size(10.5, 10.5).TextColor(p.MutedForeground)
+					ui.Text(c, t.Host).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).SingleLine()
+				})
+			}
 		})
+
+		// Right: Pure Chat & Workspace Dock Strip (Quota moved cleanly to Sidebar Account Footer — zero domain mixing!)
+		ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(2).Children(func() {
+			if !isEmptyDraft {
+				if iconBtn(c, p, IconSearch, 13.5, a.ChatSearchOpen, "Find in conversation ("+kbdMod("F")+")").Clicked() {
+					a.ChatSearchOpen = !a.ChatSearchOpen
+				}
+			}
+
+			if !a.DockOpen {
+				if !isEmptyDraft {
+					ui.Box(c).Width(1).Height(14).Background(p.Border).MarginX(3)
+				}
+				hasChanges := t != nil && (len(t.ChangedFiles) > 0 || t.AddLines > 0 || t.DelLines > 0)
+				for _, dt := range allDockTabs {
+					tab := dt
+					tip := tab.Label + " Dock"
+					b := ui.Box(c).Size(27, 27).Radius(6).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).
+						Cursor(ui.CursorPointer).Tooltip(tip).Label(tip)
+					if b.Hovered() {
+						b.Background(p.Muted)
+					}
+					b.Children(func() {
+						ui.Icon(c, tab.Icon).Size(13.5, 13.5).TextColor(p.MutedForeground)
+						if tab.Kind == DockChanges && hasChanges {
+							ui.Box(c).Size(5, 5).Radius(2.5).Background(p.Ember).
+								Attach(ui.AnchorTopRight, ui.AnchorTopRight).Margin(4, 4, 0, 0)
+						}
+					})
+					if b.Clicked() {
+						a.OpenDock(tab.Kind)
+					}
+				}
+			}
+		})
+	})
 }
 
 func (a *App) renderChatSearchBar(c *ui.Context, p Palette, t *agent.Thread) {
@@ -196,25 +197,25 @@ func (a *App) renderChatSearchBar(c *ui.Context, p Palette, t *agent.Thread) {
 	ui.Row(c).FillWidth().Padding(6, 18).Background(p.Canvas).
 		BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 		Justify(ui.End).AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Box(c).Width(260).Children(func() {
-				searchInputFocus(c, p, &a.ChatSearchQuery, "Find in conversation…")
-			})
-			countTxt := "0 matches"
-			if len(matches) > 0 {
-				countTxt = fmt.Sprintf("%d / %d", a.ChatSearchIdx+1, len(matches))
-			}
-		ui.Text(c, countTxt).Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.MutedForeground)
-			if iconBtn(c, p, IconChevronUp, 12, false, "Previous match").Clicked() && len(matches) > 0 {
-				a.ChatSearchIdx = (a.ChatSearchIdx - 1 + len(matches)) % len(matches)
-			}
-			if iconBtn(c, p, IconChevronDown, 12, false, "Next match").Clicked() && len(matches) > 0 {
-				a.ChatSearchIdx = (a.ChatSearchIdx + 1) % len(matches)
-			}
-			if iconBtn(c, p, IconX, 12, false, "Close search").Clicked() {
-				a.ChatSearchOpen = false
-				a.ChatSearchQuery = ""
-			}
+		ui.Box(c).Width(260).Children(func() {
+			searchInputFocus(c, p, &a.ChatSearchQuery, "Find in conversation…")
 		})
+		countTxt := "0 matches"
+		if len(matches) > 0 {
+			countTxt = fmt.Sprintf("%d / %d", a.ChatSearchIdx+1, len(matches))
+		}
+		ui.Text(c, countTxt).Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.MutedForeground)
+		if iconBtn(c, p, IconChevronUp, 12, false, "Previous match").Clicked() && len(matches) > 0 {
+			a.ChatSearchIdx = (a.ChatSearchIdx - 1 + len(matches)) % len(matches)
+		}
+		if iconBtn(c, p, IconChevronDown, 12, false, "Next match").Clicked() && len(matches) > 0 {
+			a.ChatSearchIdx = (a.ChatSearchIdx + 1) % len(matches)
+		}
+		if iconBtn(c, p, IconX, 12, false, "Close search").Clicked() {
+			a.ChatSearchOpen = false
+			a.ChatSearchQuery = ""
+		}
+	})
 }
 
 // renderHomeHero centers the Hero Title, 1-click OpenKodo 30-day browser login card, Composer, and symmetric 2x2 Starter Grid!
@@ -225,143 +226,143 @@ func (a *App) renderHomeHero(c *ui.Context, p Palette, t *agent.Thread) {
 	ui.Column(c).Grow(1).FillWidth().MinHeight(0).Padding(16, 24).
 		AlignItems(ui.Center).Justify(ui.Center).Gap(20).Children(func() {
 
-			if auth.Pending {
-				ui.Row(c).Width(660).MaxWidth(660).Padding(10, 14).Radius(11).
-					Background(p.Card).Border(1, p.BorderStrong).
-					Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(10).Children(func() {
-						ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(9).Children(func() {
-							ui.Spinner(c).Size(13, 13)
-							ui.Column(c).Gap(1.5).Children(func() {
-								ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
-									ui.Text(c, a.tr("Waiting for OpenKodo browser sign-in…", "正在等待浏览器完成 OpenKodo 登录授权…")).
-										FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
-									if auth.UserCode != "" {
-										ui.Box(c).Padding(1, 6).Radius(4).Background(p.Canvas).Border(1, p.Border).Children(func() {
-											ui.Text(c, auth.UserCode).Font(monoFont).FontSize(10.5).FontWeight(600).TextColor(p.Ember).SingleLine()
-										})
-									}
+		if auth.Pending {
+			ui.Row(c).Width(660).MaxWidth(660).Padding(10, 14).Radius(11).
+				Background(p.Card).Border(1, p.BorderStrong).
+				Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(10).Children(func() {
+				ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(9).Children(func() {
+					ui.Spinner(c).Size(13, 13)
+					ui.Column(c).Gap(1.5).Children(func() {
+						ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
+							ui.Text(c, a.tr("Waiting for OpenKodo browser sign-in…", "正在等待浏览器完成 OpenKodo 登录授权…")).
+								FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
+							if auth.UserCode != "" {
+								ui.Box(c).Padding(1, 6).Radius(4).Background(p.Canvas).Border(1, p.Border).Children(func() {
+									ui.Text(c, auth.UserCode).Font(monoFont).FontSize(10.5).FontWeight(600).TextColor(p.Ember).SingleLine()
 								})
-								ui.Text(c, a.tr("Approve in browser — your local login session will stay active for 30 days.", "在浏览器确认后将自动跳回 Kodo，本地登录态保留 30 天免填 Key。")).
-									FontSize(11).TextColor(p.MutedForeground)
-							})
-						})
-						ui.Row(c).Shrink(0).Gap(6).Children(func() {
-							if auth.VerifyURI != "" {
-								if secondaryBtn(c, p, a.tr("Open Browser", "打开浏览器")).Clicked() {
-									a.OpenExternalBrowser(c, auth.VerifyURI)
-								}
-							}
-							if ghostBtn(c, p, a.tr("Cancel", "取消")).Clicked() {
-								a.Engine.CancelOpenKodoBrowserLogin()
 							}
 						})
+						ui.Text(c, a.tr("Approve in browser — your local login session will stay active for 30 days.", "在浏览器确认后将自动跳回 Kodo，本地登录态保留 30 天免填 Key。")).
+							FontSize(11).TextColor(p.MutedForeground)
 					})
-			} else if !hasKey || auth.ExpiredNotice {
-				ui.Row(c).Width(660).MaxWidth(660).Padding(10, 14).Radius(11).
-					Background(p.Card).Border(1, p.BorderStrong).
-					Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(12).Children(func() {
-						ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(9).Children(func() {
-							ui.Icon(c, IconKey).Size(14, 14).TextColor(p.Ember).Shrink(0)
-							ui.Column(c).Gap(1.5).Children(func() {
-								headline := a.tr("Sign in with OpenKodo in 1 click", "一键登录 OpenKodo 账号")
-								if auth.ExpiredNotice {
-									headline = a.tr("OpenKodo 30-day session expired — sign in again", "OpenKodo 30 天本地登录态已到期，请重新一键登录")
-								}
-								ui.Text(c, headline).FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
-								sub := a.tr("Opens browser login & keeps your local session active for 30 days — zero manual API key pasting.", "跳转浏览器完成登录并自动同步模型，本地登录态保留 30 天，告别繁琐手动填 Key。")
-								if auth.Error != "" {
-									sub = auth.Error
-								}
-								ui.Text(c, sub).FontSize(11).TextColor(firstCol(auth.Error != "", p.Destructive, p.MutedForeground)).MaxLines(2)
-							})
-						})
-						ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(6).Children(func() {
-							if ghostBtn(c, p, a.tr("Providers…", "其他供应商…")).Clicked() {
-								a.SettingsSection = "providers"
-								a.SettingsOpen = true
-							}
-							if primaryBtn(c, p, a.tr("Sign in with OpenKodo", "登录 OpenKodo")).Clicked() {
-								a.StartOpenKodoSignIn(c)
-							}
-						})
-					})
-			}
-
-			// Brand mark + Calm Editorial Heading
-			ui.Column(c).AlignItems(ui.Center).Gap(7).Children(func() {
-				mark := MarkLight
-				if p.Dark {
-					mark = MarkDark
-				}
-				ui.Box(c).Size(44, 44).Radius(11).Background(p.Canvas).Border(1, p.Border).
-					AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-						ui.Image(c, mark).Size(24, 24)
-					})
-				ui.Text(c, a.tr("Where shall we begin?", "今天想构建或修复什么？")).FontSize(24).FontWeight(600).TextColor(p.Foreground)
-				wsLabel := a.Engine.Config.Workspace
-				branchLbl := ""
-				if t != nil {
-					if t.Workspace != "" {
-						wsLabel = t.Workspace
-					}
-					branchLbl = t.Branch
-				}
-				sub := filepath.Base(wsLabel)
-				if branchLbl != "" && branchLbl != sub {
-					sub += " · " + branchLbl
-				}
-				ui.Text(c, sub+a.tr(" — describe a feature, paste a stack trace, or drop a screenshot", " — 描述功能需求、粘贴报错堆栈，或直接粘贴/拖拽截图")).
-					FontSize(12.5).TextColor(p.MutedForeground)
-			})
-
-			// Centered Focal Composer (660px wide)
-			ui.Box(c).FillWidth().MaxWidth(660).Children(func() {
-				a.renderComposerSection(c, p, t, 660, true)
-			})
-
-			// Symmetric 2x2 Starter Grid (aligned flush with 660px Composer — ZERO 3+1 orphan wrapping!)
-			type starterItem struct {
-				icon   *ui.SVG
-				title  string
-				prompt string
-			}
-			starters := [2][2]starterItem{
-				{
-					{IconGitDiff, a.tr("Review unstaged changes", "审查当前未提交的代码变更"), a.tr("Review all current git changes in this workspace for bugs, edge cases, or concurrency issues.", "全面审查当前工作区中未提交的 Git 变更，排查潜在 Bug、边界条件或并发安全问题。")},
-					{IconWrench, a.tr("Diagnose & fix failing tests", "定位并修复失败的测试用例"), a.tr("Run the test suite, isolate any failing tests or build errors, and fix the root cause.", "运行项目测试套件，定位失败用例或构建错误的根因并完成修复。")},
-				},
-				{
-					{IconBolt, a.tr("Benchmark & optimize hot path", "性能剖析与核心链路优化"), a.tr("Identify the primary performance bottleneck, measure a baseline benchmark, optimize it, and report the delta.", "识别主要性能瓶颈，建立基准测试，实施优化并对比前后指标。")},
-					{IconLayers, a.tr("Map codebase architecture", "梳理仓库架构与核心模块"), a.tr("Survey the repository structure and explain the core modules, data flow, and key invariants.", "梳理当前代码库目录结构，深入讲解核心模块职责、数据流与关键设计约束。")},
-				},
-			}
-			ui.Column(c).FillWidth().MaxWidth(660).Gap(8).Children(func() {
-				for _, rowItems := range starters {
-					rPair := rowItems
-					ui.Row(c).FillWidth().Gap(8).Children(func() {
-						for _, st := range rPair {
-							item := st
-							chip := ui.Row(c).Grow(1).MinWidth(0).Height(34).Padding(0, 12).Radius(9).
-								Background(p.Canvas).Border(1, p.Border).
-								AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Cursor(ui.CursorPointer)
-							if chip.Hovered() {
-								chip.Background(p.Muted).Border(1, p.BorderStrong)
-							}
-							chip.Children(func() {
-								ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
-									ui.Icon(c, item.icon).Size(12.5, 12.5).TextColor(p.MutedForeground)
-									ui.Text(c, item.title).FontSize(12).FontWeight(500).TextColor(p.ForegroundSoft).SingleLine()
-								})
-								ui.Icon(c, IconChevronRight).Size(11, 11).TextColor(p.Faint)
-							})
-							if chip.Clicked() {
-								a.ComposerText = item.prompt
-							}
+				})
+				ui.Row(c).Shrink(0).Gap(6).Children(func() {
+					if auth.VerifyURI != "" {
+						if secondaryBtn(c, p, a.tr("Open Browser", "打开浏览器")).Clicked() {
+							a.OpenExternalBrowser(c, auth.VerifyURI)
 						}
-					})
-				}
+					}
+					if ghostBtn(c, p, a.tr("Cancel", "取消")).Clicked() {
+						a.Engine.CancelOpenKodoBrowserLogin()
+					}
+				})
 			})
+		} else if !hasKey || auth.ExpiredNotice {
+			ui.Row(c).Width(660).MaxWidth(660).Padding(10, 14).Radius(11).
+				Background(p.Card).Border(1, p.BorderStrong).
+				Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(12).Children(func() {
+				ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(9).Children(func() {
+					ui.Icon(c, IconKey).Size(14, 14).TextColor(p.Ember).Shrink(0)
+					ui.Column(c).Gap(1.5).Children(func() {
+						headline := a.tr("Sign in with OpenKodo in 1 click", "一键登录 OpenKodo 账号")
+						if auth.ExpiredNotice {
+							headline = a.tr("OpenKodo 30-day session expired — sign in again", "OpenKodo 30 天本地登录态已到期，请重新一键登录")
+						}
+						ui.Text(c, headline).FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
+						sub := a.tr("Opens browser login & keeps your local session active for 30 days — zero manual API key pasting.", "跳转浏览器完成登录并自动同步模型，本地登录态保留 30 天，告别繁琐手动填 Key。")
+						if auth.Error != "" {
+							sub = auth.Error
+						}
+						ui.Text(c, sub).FontSize(11).TextColor(firstCol(auth.Error != "", p.Destructive, p.MutedForeground)).MaxLines(2)
+					})
+				})
+				ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(6).Children(func() {
+					if ghostBtn(c, p, a.tr("Providers…", "其他供应商…")).Clicked() {
+						a.SettingsSection = "providers"
+						a.SettingsOpen = true
+					}
+					if primaryBtn(c, p, a.tr("Sign in with OpenKodo", "登录 OpenKodo")).Clicked() {
+						a.StartOpenKodoSignIn(c)
+					}
+				})
+			})
+		}
+
+		// Brand mark + Calm Editorial Heading
+		ui.Column(c).AlignItems(ui.Center).Gap(7).Children(func() {
+			mark := MarkLight
+			if p.Dark {
+				mark = MarkDark
+			}
+			ui.Box(c).Size(44, 44).Radius(11).Background(p.Canvas).Border(1, p.Border).
+				AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+				ui.Image(c, mark).Size(24, 24)
+			})
+			ui.Text(c, a.tr("Where shall we begin?", "今天想构建或修复什么？")).FontSize(24).FontWeight(600).TextColor(p.Foreground)
+			wsLabel := a.Engine.Config.Workspace
+			branchLbl := ""
+			if t != nil {
+				if t.Workspace != "" {
+					wsLabel = t.Workspace
+				}
+				branchLbl = t.Branch
+			}
+			sub := filepath.Base(wsLabel)
+			if branchLbl != "" && branchLbl != sub {
+				sub += " · " + branchLbl
+			}
+			ui.Text(c, sub+a.tr(" — describe a feature, paste a stack trace, or drop a screenshot", " — 描述功能需求、粘贴报错堆栈，或直接粘贴/拖拽截图")).
+				FontSize(12.5).TextColor(p.MutedForeground)
 		})
+
+		// Centered Focal Composer (660px wide)
+		ui.Box(c).FillWidth().MaxWidth(660).Children(func() {
+			a.renderComposerSection(c, p, t, 660, true)
+		})
+
+		// Symmetric 2x2 Starter Grid (aligned flush with 660px Composer — ZERO 3+1 orphan wrapping!)
+		type starterItem struct {
+			icon   *ui.SVG
+			title  string
+			prompt string
+		}
+		starters := [2][2]starterItem{
+			{
+				{IconGitDiff, a.tr("Review unstaged changes", "审查当前未提交的代码变更"), a.tr("Review all current git changes in this workspace for bugs, edge cases, or concurrency issues.", "全面审查当前工作区中未提交的 Git 变更，排查潜在 Bug、边界条件或并发安全问题。")},
+				{IconWrench, a.tr("Diagnose & fix failing tests", "定位并修复失败的测试用例"), a.tr("Run the test suite, isolate any failing tests or build errors, and fix the root cause.", "运行项目测试套件，定位失败用例或构建错误的根因并完成修复。")},
+			},
+			{
+				{IconBolt, a.tr("Benchmark & optimize hot path", "性能剖析与核心链路优化"), a.tr("Identify the primary performance bottleneck, measure a baseline benchmark, optimize it, and report the delta.", "识别主要性能瓶颈，建立基准测试，实施优化并对比前后指标。")},
+				{IconLayers, a.tr("Map codebase architecture", "梳理仓库架构与核心模块"), a.tr("Survey the repository structure and explain the core modules, data flow, and key invariants.", "梳理当前代码库目录结构，深入讲解核心模块职责、数据流与关键设计约束。")},
+			},
+		}
+		ui.Column(c).FillWidth().MaxWidth(660).Gap(8).Children(func() {
+			for _, rowItems := range starters {
+				rPair := rowItems
+				ui.Row(c).FillWidth().Gap(8).Children(func() {
+					for _, st := range rPair {
+						item := st
+						chip := ui.Row(c).Grow(1).MinWidth(0).Height(34).Padding(0, 12).Radius(9).
+							Background(p.Canvas).Border(1, p.Border).
+							AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Cursor(ui.CursorPointer)
+						if chip.Hovered() {
+							chip.Background(p.Muted).Border(1, p.BorderStrong)
+						}
+						chip.Children(func() {
+							ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
+								ui.Icon(c, item.icon).Size(12.5, 12.5).TextColor(p.MutedForeground)
+								ui.Text(c, item.title).FontSize(12).FontWeight(500).TextColor(p.ForegroundSoft).SingleLine()
+							})
+							ui.Icon(c, IconChevronRight).Size(11, 11).TextColor(p.Faint)
+						})
+						if chip.Clicked() {
+							a.ComposerText = item.prompt
+						}
+					}
+				})
+			}
+		})
+	})
 }
 
 func (a *App) renderConversationStream(c *ui.Context, p Palette, t *agent.Thread) {
@@ -448,14 +449,14 @@ func (a *App) renderConversationStream(c *ui.Context, p Palette, t *agent.Thread
 						if isWorking && livePhase != "" {
 							ui.Row(c).FillWidth().Padding(8, 12).Radius(8).Background(p.Canvas).Border(1, p.Border).
 								Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-									ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-										ui.Spinner(c).Size(12, 12)
-										ui.Text(c, livePhase).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
-									})
-									if liveTPS > 0 {
-									ui.Textf(c, "%.0f tok/s", liveTPS).Font(monoFont).FontFeatures("tnum").FontSize(11).FontWeight(600).TextColor(p.Ember)
-									}
+								ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+									ui.Spinner(c).Size(12, 12)
+									ui.Text(c, livePhase).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
 								})
+								if liveTPS > 0 {
+									ui.Textf(c, "%.0f tok/s", liveTPS).Font(monoFont).FontFeatures("tnum").FontSize(11).FontWeight(600).TextColor(p.Ember)
+								}
+							})
 						}
 
 						// Numbered 1 / 2 / 3 SecuritySurface Approval Card
@@ -471,11 +472,11 @@ func (a *App) renderConversationStream(c *ui.Context, p Palette, t *agent.Thread
 						if notice != "" {
 							ui.Row(c).FillWidth().Padding(6, 10).Radius(7).Background(p.Canvas).Border(1, p.Border).
 								Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-									ui.Text(c, notice).FontSize(11.5).TextColor(p.MutedForeground)
-									if iconBtn(c, p, IconX, 11, false, "Dismiss").Clicked() {
-										t.LastNotice = ""
-									}
-								})
+								ui.Text(c, notice).FontSize(11.5).TextColor(p.MutedForeground)
+								if iconBtn(c, p, IconX, 11, false, "Dismiss").Clicked() {
+									t.LastNotice = ""
+								}
+							})
 						}
 					})
 				})
@@ -508,8 +509,8 @@ func (a *App) renderConversationStream(c *ui.Context, p Palette, t *agent.Thread
 					Background(p.Card).Border(1, p.BorderStrong).
 					Shadow(0, 4, 14, 0, ui.RGBA(0, 0, 0, 0.16)).
 					AlignItems(ui.Center).Cursor(ui.CursorPointer).Children(func() {
-						ui.Text(c, a.tr("↓ Jump to latest", "↓ 回到最新消息")).FontSize(11.5).FontWeight(500).TextColor(p.Foreground).SingleLine()
-					})
+					ui.Text(c, a.tr("↓ Jump to latest", "↓ 回到最新消息")).FontSize(11.5).FontWeight(500).TextColor(p.Foreground).SingleLine()
+				})
 				if jmp.Clicked() {
 					a.ThreadPinned[t.ID] = true
 					sc.Y = math.MaxFloat32
@@ -569,26 +570,26 @@ func (a *App) renderSingleTurn(c *ui.Context, p Palette, t *agent.Thread, turnId
 				}
 				ui.Column(c).MaxWidth(a.chatMaxWidth()*0.82).Padding(10, 15).Radius(18).
 					Background(p.Muted).Border(1, bubbleBorder).Gap(6).Children(func() {
-						if len(turn.AttachedFiles) > 0 || len(turn.Attachments) > 0 {
-							ui.Row(c).Gap(5).Wrap().Children(func() {
-								for _, f := range turn.AttachedFiles {
-									ui.Row(c).Height(20).Padding(0, 7).Radius(5).Background(p.Card).
-										AlignItems(ui.Center).Gap(4).Children(func() {
-											ui.Icon(c, IconFileCode).Size(10, 10).TextColor(p.MutedForeground)
-											ui.Text(c, filepath.Base(f)).Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
-										})
-								}
-								for _, att := range turn.Attachments {
-									ui.Row(c).Height(20).Padding(0, 7).Radius(5).Background(p.Card).
-										AlignItems(ui.Center).Gap(4).Children(func() {
-											ui.Icon(c, IconPaperclip).Size(10, 10).TextColor(p.MutedForeground)
-											ui.Text(c, att.Name).Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
-										})
-								}
-							})
-						}
-						ui.Text(c, turn.UserPrompt).FontSize(baseFont).LineHeight(1.55).TextColor(p.Foreground).Wrap().Selectable()
-					})
+					if len(turn.AttachedFiles) > 0 || len(turn.Attachments) > 0 {
+						ui.Row(c).Gap(5).Wrap().Children(func() {
+							for _, f := range turn.AttachedFiles {
+								ui.Row(c).Height(20).Padding(0, 7).Radius(5).Background(p.Card).
+									AlignItems(ui.Center).Gap(4).Children(func() {
+									ui.Icon(c, IconFileCode).Size(10, 10).TextColor(p.MutedForeground)
+									ui.Text(c, filepath.Base(f)).Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
+								})
+							}
+							for _, att := range turn.Attachments {
+								ui.Row(c).Height(20).Padding(0, 7).Radius(5).Background(p.Card).
+									AlignItems(ui.Center).Gap(4).Children(func() {
+									ui.Icon(c, IconPaperclip).Size(10, 10).TextColor(p.MutedForeground)
+									ui.Text(c, att.Name).Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
+								})
+							}
+						})
+					}
+					ui.Text(c, turn.UserPrompt).FontSize(baseFont).LineHeight(1.55).TextColor(p.Foreground).Wrap().Selectable()
+				})
 
 				// User hover quick-action strip: Edit, Rollback, Fork, Quote, Copy
 				op := float32(0.0)
@@ -723,8 +724,8 @@ func (a *App) renderSingleTurn(c *ui.Context, p Palette, t *agent.Thread, turnId
 			if exp {
 				ui.Box(c).FillWidth().Padding(6, 12).MarginLeft(5).
 					BorderWidth(0, 0, 0, 2).BorderColor(p.BorderStrong).Children(func() {
-						ui.Text(c, strings.TrimSpace(turn.ReasoningText)).FontSize(13).LineHeight(1.62).TextColor(p.MutedForeground).Wrap().Selectable()
-					})
+					ui.Text(c, strings.TrimSpace(turn.ReasoningText)).FontSize(13).LineHeight(1.62).TextColor(p.MutedForeground).Wrap().Selectable()
+				})
 			}
 		}
 
@@ -1067,16 +1068,16 @@ func (a *App) renderTurnChangedFilesCard(c *ui.Context, p Palette, files []workt
 	ui.Column(c).FillWidth().Radius(10).Background(p.Canvas).Padding(4, 0).Clip().Children(func() {
 		ui.Row(c).FillWidth().Padding(5, 12).
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-				ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-					ui.Icon(c, IconGitDiff).Size(12, 12).TextColor(p.MutedForeground)
-					ui.Textf(c, "%d files changed", len(files)).FontSize(11.5).FontWeight(600).TextColor(p.ForegroundSoft)
+			ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+				ui.Icon(c, IconGitDiff).Size(12, 12).TextColor(p.MutedForeground)
+				ui.Textf(c, "%d files changed", len(files)).FontSize(11.5).FontWeight(600).TextColor(p.ForegroundSoft)
 				ui.Textf(c, "+%d", totalAdd).Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.DiffAdded)
 				ui.Textf(c, "-%d", totalDel).Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.DiffRemoved)
-				})
-				if toolbarPill(c, p, nil, "View diff →", false, false).Clicked() {
-					a.OpenDock(DockChanges)
-				}
 			})
+			if toolbarPill(c, p, nil, "View diff →", false, false).Clicked() {
+				a.OpenDock(DockChanges)
+			}
+		})
 
 		for idx, f := range files {
 			if idx >= 5 {
@@ -1239,123 +1240,123 @@ func (a *App) renderApprovalCard(c *ui.Context, p Palette, t *agent.Thread, pa *
 
 	ui.Column(c).FillWidth().Padding(14, 16).Radius(12).
 		Background(p.Card).Border(1, outerBorder).Gap(10).Children(func() {
-			ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-				ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
-					icCol := p.Question
-					hdrTxt := "Do you want to proceed?"
-					if isRisky {
-						icCol = p.Destructive
-						hdrTxt = "Destructive shell command — confirm carefully"
-					}
-					ui.Icon(c, IconShield).Size(13.5, 13.5).TextColor(icCol)
-					ui.Text(c, hdrTxt).FontSize(13).FontWeight(600).TextColor(p.Foreground)
-				})
-				ui.Text(c, "Shell · "+pa.Scope).Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground).SingleLine()
+		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
+				icCol := p.Question
+				hdrTxt := "Do you want to proceed?"
+				if isRisky {
+					icCol = p.Destructive
+					hdrTxt = "Destructive shell command — confirm carefully"
+				}
+				ui.Icon(c, IconShield).Size(13.5, 13.5).TextColor(icCol)
+				ui.Text(c, hdrTxt).FontSize(13).FontWeight(600).TextColor(p.Foreground)
 			})
+			ui.Text(c, "Shell · "+pa.Scope).Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground).SingleLine()
+		})
 
-			// Borderless soft command surface (eliminates 3-layer nested boxes!)
-			ui.Box(c).FillWidth().Padding(9, 12).Radius(8).Background(p.Canvas).Children(func() {
-				ui.Text(c, pa.Command).Font(monoFont).FontSize(12).TextColor(p.Foreground).Wrap().Selectable()
-			})
+		// Borderless soft command surface (eliminates 3-layer nested boxes!)
+		ui.Box(c).FillWidth().Padding(9, 12).Radius(8).Background(p.Canvas).Children(func() {
+			ui.Text(c, pa.Command).Font(monoFont).FontSize(12).TextColor(p.Foreground).Wrap().Selectable()
+		})
 
-			ui.Column(c).FillWidth().Gap(2).Children(func() {
-				optRow := func(num, label, rightHint string, recommended bool) ui.Element {
-					bg := ui.Transparent
-					weight := 400
-					if recommended {
-						bg = p.Canvas
-						weight = 600
-					}
-					r := ui.Row(c).FillWidth().Height(32).Padding(0, 10).Radius(7).
-						Background(bg).Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(10).Cursor(ui.CursorPointer)
-					if r.Hovered() {
-						r.Background(p.Muted)
-					}
-					r.Children(func() {
-						ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
-							numCol := p.MutedForeground
-							if recommended {
-								numCol = p.Foreground
-							}
-							ui.Text(c, num).Font(monoFont).FontSize(11).FontWeight(600).TextColor(numCol).Width(12).Shrink(0)
-							ui.Text(c, label).FontSize(12.5).FontWeight(weight).TextColor(p.Foreground).SingleLine()
-						})
-						if rightHint != "" {
-							ui.Text(c, rightHint).Font(monoFont).FontSize(10.5).TextColor(p.Faint).SingleLine()
+		ui.Column(c).FillWidth().Gap(2).Children(func() {
+			optRow := func(num, label, rightHint string, recommended bool) ui.Element {
+				bg := ui.Transparent
+				weight := 400
+				if recommended {
+					bg = p.Canvas
+					weight = 600
+				}
+				r := ui.Row(c).FillWidth().Height(32).Padding(0, 10).Radius(7).
+					Background(bg).Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(10).Cursor(ui.CursorPointer)
+				if r.Hovered() {
+					r.Background(p.Muted)
+				}
+				r.Children(func() {
+					ui.Row(c).AlignItems(ui.Center).Gap(10).Children(func() {
+						numCol := p.MutedForeground
+						if recommended {
+							numCol = p.Foreground
 						}
+						ui.Text(c, num).Font(monoFont).FontSize(11).FontWeight(600).TextColor(numCol).Width(12).Shrink(0)
+						ui.Text(c, label).FontSize(12.5).FontWeight(weight).TextColor(p.Foreground).SingleLine()
 					})
-					return r
-				}
-
-				if optRow("1", "Yes, run command", "↵", true).Clicked() {
-					a.ApprovalFeedbackOpen = false
-					a.Engine.ResolveApprovalDetailed(t.ID, "allow_once", "")
-				}
-				if prefix != "" && !isRisky && !strings.EqualFold(a.Engine.Config.AutonomyMode, "ask") {
-					if optRow("2", fmt.Sprintf("Yes, and don't ask again for '%s' in this workspace", prefix), "", false).Clicked() {
-						a.ApprovalFeedbackOpen = false
-						a.Engine.ResolveApprovalDetailed(t.ID, "allow_always", "")
-						c.Toast("Added '" + prefix + "' to workspace allowlist")
-					}
-				}
-				if optRow("3", "No, and tell Kodo what to do differently…", "esc", false).Clicked() {
-					a.ApprovalFeedbackOpen = !a.ApprovalFeedbackOpen
-				}
-			})
-
-			if a.ApprovalFeedbackOpen {
-				ui.Row(c).FillWidth().Gap(6).Children(func() {
-					in := styledInputFocus(c, p, &a.ApprovalFeedbackDraft, "Tell Kodo how to proceed differently…")
-					sendDeny := in.Submitted()
-					if dangerBtn(c, p, "Deny & Instruct").Clicked() {
-						sendDeny = true
-					}
-					if sendDeny {
-						fb := a.ApprovalFeedbackDraft
-						a.ApprovalFeedbackDraft = ""
-						a.ApprovalFeedbackOpen = false
-						a.Engine.ResolveApprovalDetailed(t.ID, "deny", fb)
+					if rightHint != "" {
+						ui.Text(c, rightHint).Font(monoFont).FontSize(10.5).TextColor(p.Faint).SingleLine()
 					}
 				})
+				return r
+			}
+
+			if optRow("1", "Yes, run command", "↵", true).Clicked() {
+				a.ApprovalFeedbackOpen = false
+				a.Engine.ResolveApprovalDetailed(t.ID, "allow_once", "")
+			}
+			if prefix != "" && !isRisky && !strings.EqualFold(a.Engine.Config.AutonomyMode, "ask") {
+				if optRow("2", fmt.Sprintf("Yes, and don't ask again for '%s' in this workspace", prefix), "", false).Clicked() {
+					a.ApprovalFeedbackOpen = false
+					a.Engine.ResolveApprovalDetailed(t.ID, "allow_always", "")
+					c.Toast("Added '" + prefix + "' to workspace allowlist")
+				}
+			}
+			if optRow("3", "No, and tell Kodo what to do differently…", "esc", false).Clicked() {
+				a.ApprovalFeedbackOpen = !a.ApprovalFeedbackOpen
 			}
 		})
+
+		if a.ApprovalFeedbackOpen {
+			ui.Row(c).FillWidth().Gap(6).Children(func() {
+				in := styledInputFocus(c, p, &a.ApprovalFeedbackDraft, "Tell Kodo how to proceed differently…")
+				sendDeny := in.Submitted()
+				if dangerBtn(c, p, "Deny & Instruct").Clicked() {
+					sendDeny = true
+				}
+				if sendDeny {
+					fb := a.ApprovalFeedbackDraft
+					a.ApprovalFeedbackDraft = ""
+					a.ApprovalFeedbackOpen = false
+					a.Engine.ResolveApprovalDetailed(t.ID, "deny", fb)
+				}
+			})
+		}
+	})
 }
 
 func (a *App) renderAskUserCard(c *ui.Context, p Palette, t *agent.Thread, pq *agent.PendingQuestion) {
 	ui.Column(c).FillWidth().Padding(14, 16).Radius(11).
 		Background(p.Card).Border(1, p.BorderStrong).Gap(10).Children(func() {
-			ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
-				ui.Icon(c, IconMessage).Size(14, 14).TextColor(p.Ember)
-				ui.Text(c, pq.Question).FontSize(13).FontWeight(600).TextColor(p.Foreground).Wrap()
-			})
-			for idx, opt := range pq.Options {
-				choice := opt
-				r := ui.Row(c).FillWidth().Height(30).Padding(0, 11).Radius(7).
-					Background(p.Canvas).Border(1, p.Border).AlignItems(ui.Center).Gap(8).Cursor(ui.CursorPointer)
-				if r.Hovered() {
-					r.Background(p.Muted)
-				}
-				r.Children(func() {
-					ui.Text(c, itoa(idx+1)).Font(monoFont).FontSize(11).FontWeight(700).TextColor(p.Ember)
-					ui.Text(c, choice).FontSize(12).TextColor(p.Foreground)
-				})
-				if r.Clicked() {
-					a.Engine.ResolveQuestion(t.ID, choice)
-				}
-			}
-			ui.Row(c).FillWidth().Gap(6).Children(func() {
-				in := styledInput(c, p, &a.QuestionCustomDraft, "Or type a custom answer…")
-				sub := in.Submitted()
-				if primaryBtn(c, p, "Reply").Clicked() {
-					sub = true
-				}
-				if sub && strings.TrimSpace(a.QuestionCustomDraft) != "" {
-					ans := a.QuestionCustomDraft
-					a.QuestionCustomDraft = ""
-					a.Engine.ResolveQuestion(t.ID, ans)
-				}
-			})
+		ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
+			ui.Icon(c, IconMessage).Size(14, 14).TextColor(p.Ember)
+			ui.Text(c, pq.Question).FontSize(13).FontWeight(600).TextColor(p.Foreground).Wrap()
 		})
+		for idx, opt := range pq.Options {
+			choice := opt
+			r := ui.Row(c).FillWidth().Height(30).Padding(0, 11).Radius(7).
+				Background(p.Canvas).Border(1, p.Border).AlignItems(ui.Center).Gap(8).Cursor(ui.CursorPointer)
+			if r.Hovered() {
+				r.Background(p.Muted)
+			}
+			r.Children(func() {
+				ui.Text(c, itoa(idx+1)).Font(monoFont).FontSize(11).FontWeight(700).TextColor(p.Ember)
+				ui.Text(c, choice).FontSize(12).TextColor(p.Foreground)
+			})
+			if r.Clicked() {
+				a.Engine.ResolveQuestion(t.ID, choice)
+			}
+		}
+		ui.Row(c).FillWidth().Gap(6).Children(func() {
+			in := styledInput(c, p, &a.QuestionCustomDraft, "Or type a custom answer…")
+			sub := in.Submitted()
+			if primaryBtn(c, p, "Reply").Clicked() {
+				sub = true
+			}
+			if sub && strings.TrimSpace(a.QuestionCustomDraft) != "" {
+				ans := a.QuestionCustomDraft
+				a.QuestionCustomDraft = ""
+				a.Engine.ResolveQuestion(t.ID, ans)
+			}
+		})
+	})
 }
 
 // renderRollbackDialog offers Dual-Mode Rollback ("Rollback files and messages" vs "Rollback files only").
@@ -1420,10 +1421,10 @@ func (a *App) renderRollbackDialog(c *ui.Context, p Palette) {
 				card.Children(func() {
 					ui.Box(c).Size(16, 16).Radius(8).Border(1.5, firstCol(selected, p.Foreground, p.BorderStrong)).
 						MarginTop(2).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-							if selected {
-								ui.Box(c).Size(8, 8).Radius(4).Background(p.Foreground)
-							}
-						})
+						if selected {
+							ui.Box(c).Size(8, 8).Radius(4).Background(p.Foreground)
+						}
+					})
 					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 						ui.Text(c, title).FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
 						ui.Text(c, sub).FontSize(11).TextColor(p.MutedForeground).Wrap()
@@ -1482,10 +1483,10 @@ func (a *App) renderTraceInspectorModal(c *ui.Context, p Palette) {
 		tr := t.Turns[a.TraceModalTurnIdx]
 		ui.Row(c).FillWidth().Padding(8, 12).Radius(8).Background(p.Canvas).Border(1, p.Border).
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-				ui.Textf(c, "Model: %s (%s)", tr.Model, tr.TierLabel).Font(monoFont).FontSize(11.5).FontWeight(600).TextColor(p.Foreground)
-				ui.Textf(c, "TTFT %dms · %s in (%s cached) · %s out", tr.TTFT.Milliseconds(), formatIntCommas(tr.PromptTokens), formatIntCommas(tr.CachedTokens), formatIntCommas(tr.OutputTokens)).
+			ui.Textf(c, "Model: %s (%s)", tr.Model, tr.TierLabel).Font(monoFont).FontSize(11.5).FontWeight(600).TextColor(p.Foreground)
+			ui.Textf(c, "TTFT %dms · %s in (%s cached) · %s out", tr.TTFT.Milliseconds(), formatIntCommas(tr.PromptTokens), formatIntCommas(tr.CachedTokens), formatIntCommas(tr.OutputTokens)).
 				Font(monoFont).FontFeatures("tnum").FontSize(11).TextColor(p.MutedForeground)
-			})
+		})
 
 		ui.Scroll(c).FillWidth().Height(360).Children(func() {
 			ui.Column(c).FillWidth().Gap(8).Children(func() {

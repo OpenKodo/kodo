@@ -219,21 +219,21 @@ func renderMarkdownStreamExt(
 						ui.Icon(c, IconCode).Size(11.5, 11.5).TextColor(p.Faint)
 						ui.Text(c, dispLang).Font(monoFont).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground).Unselectable()
 					})
-						ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-							l := strings.ToLower(lang)
-							if onPreview != nil && !b.Open && (l == "html" || l == "svg" || l == "mermaid") {
-								prevBtn := ui.Row(c).Height(22).Padding(0, 8).Radius(5).Background(p.Card).
-									Border(1, p.Border).AlignItems(ui.Center).Gap(4).Cursor(ui.CursorPointer).Children(func() {
-										ui.Icon(c, IconPlay).Size(9.5, 9.5).TextColor(p.Foreground)
-										ui.Text(c, "Preview").Font(monoFont).FontSize(10).TextColor(p.Foreground)
-									})
-								if prevBtn.Clicked() {
-									onPreview(lang, strings.TrimRight(b.Code(), "\n"))
-								}
+					ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+						l := strings.ToLower(lang)
+						if onPreview != nil && !b.Open && (l == "html" || l == "svg" || l == "mermaid") {
+							prevBtn := ui.Row(c).Height(22).Padding(0, 8).Radius(5).Background(p.Card).
+								Border(1, p.Border).AlignItems(ui.Center).Gap(4).Cursor(ui.CursorPointer).Children(func() {
+								ui.Icon(c, IconPlay).Size(9.5, 9.5).TextColor(p.Foreground)
+								ui.Text(c, "Preview").Font(monoFont).FontSize(10).TextColor(p.Foreground)
+							})
+							if prevBtn.Clicked() {
+								onPreview(lang, strings.TrimRight(b.Code(), "\n"))
 							}
-							b.CopyButton(c)
-						})
+						}
+						b.CopyButton(c)
 					})
+				})
 				b.Body(c)
 			})
 		},
@@ -285,17 +285,17 @@ func renderMediaBlockExt(c *ui.Context, p Palette, media *MediaCache, workspace,
 			}
 			ui.Row(c).FillWidth().Padding(5, 10).Background(p.Canvas).BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "IMAGE · "+label).Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
-					ui.Text(c, "Click to zoom · "+filepath.Base(src)).Font(monoFont).FontSize(10).TextColor(p.Faint)
-				})
+				ui.Text(c, "IMAGE · "+label).Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
+				ui.Text(c, "Click to zoom · "+filepath.Base(src)).Font(monoFont).FontSize(10).TextColor(p.Faint)
+			})
 		case mediaSVG:
 			ui.Box(c).FillWidth().Padding(10).Background(p.Background).AlignItems(ui.Center).Children(func() {
 				ui.Image(c, entry.svg).MaxWidth(680).MaxHeight(360)
 			})
 			ui.Row(c).FillWidth().Padding(5, 10).Background(p.Canvas).BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "SVG · "+label).Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
-				})
+				ui.Text(c, "SVG · "+label).Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
+			})
 		case mediaVideo:
 			vp := entry.player
 			ui.Box(c).FillWidth().Height(320).Background(p.Background).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
@@ -303,31 +303,31 @@ func renderMediaBlockExt(c *ui.Context, p Palette, media *MediaCache, workspace,
 			})
 			ui.Row(c).FillWidth().Padding(6, 10).Background(p.Canvas).BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-						playLbl := "Play"
+				ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+					playLbl := "Play"
+					if vp.Playing() {
+						playLbl = "Pause"
+					}
+					if ui.Button(c, playLbl).Clicked() {
 						if vp.Playing() {
-							playLbl = "Pause"
+							vp.Pause()
+						} else {
+							vp.Play()
 						}
-						if ui.Button(c, playLbl).Clicked() {
-							if vp.Playing() {
-								vp.Pause()
-							} else {
-								vp.Play()
-							}
-						}
-						muteLbl := "Mute"
-						if vp.Muted() {
-							muteLbl = "Unmute"
-						}
-						if ui.Button(c, muteLbl).Clicked() {
-							vp.SetMuted(!vp.Muted())
-						}
-					})
-					dur := vp.Duration()
-					pos := vp.Position()
-					ui.Text(c, fmt.Sprintf("VIDEO · %s · %s / %s", label, pos.Truncate(1e9), dur.Truncate(1e9))).
-						Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
+					}
+					muteLbl := "Mute"
+					if vp.Muted() {
+						muteLbl = "Unmute"
+					}
+					if ui.Button(c, muteLbl).Clicked() {
+						vp.SetMuted(!vp.Muted())
+					}
 				})
+				dur := vp.Duration()
+				pos := vp.Position()
+				ui.Text(c, fmt.Sprintf("VIDEO · %s · %s / %s", label, pos.Truncate(1e9), dur.Truncate(1e9))).
+					Font(monoFont).FontSize(10).TextColor(p.MutedForeground)
+			})
 		}
 	})
 }

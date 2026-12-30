@@ -70,10 +70,10 @@ func isTestBinary() bool {
 
 type noopSecretStore struct{}
 
-func (noopSecretStore) Available() bool                  { return false }
-func (noopSecretStore) Put(string, string) error         { return errors.New("keychain disabled") }
-func (noopSecretStore) Get(string) (string, error)       { return "", errors.New("keychain disabled") }
-func (noopSecretStore) Delete(string) error              { return nil }
+func (noopSecretStore) Available() bool            { return false }
+func (noopSecretStore) Put(string, string) error   { return errors.New("keychain disabled") }
+func (noopSecretStore) Get(string) (string, error) { return "", errors.New("keychain disabled") }
+func (noopSecretStore) Delete(string) error        { return nil }
 
 // MemorySecretStore is an in-memory SecretStore implementation for deterministic unit tests.
 type MemorySecretStore struct {

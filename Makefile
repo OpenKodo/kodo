@@ -1,4 +1,4 @@
-VERSION ?= 0.5.1
+VERSION ?= 0.5.2
 LDFLAGS := -s -w -X github.com/OpenKodo/kodo/internal/update.Version=$(VERSION)
 
 .PHONY: all build test bench vet package-mac package-win package-linux clean

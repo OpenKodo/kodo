@@ -143,3 +143,54 @@ func TestRefinedCodeBlockHeaderAndPlatformShortcutsUI(t *testing.T) {
 		t.Fatalf("expected threshold updated to 50 via preset, got cfg=%d draft=%q", cfg.AutoCompactThreshold, app.CompactThresholdDraft)
 	}
 }
+
+func TestWindowsCaptionButtonsNeverOverlapTopToolbars(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	cfg := config.Default()
+	engine := agent.NewEngine(cfg, nil)
+	engine.Store = &store.SessionStore{Path: filepath.Join(t.TempDir(), "sessions.json")}
+	defer engine.CloseAll()
+
+	app := NewApp(engine)
+	const winW = 1320
+	const captionW = 138
+	const maxAllowedRight = winW - captionW
+
+	tt := ui.NewTester(app.Render, winW, 840)
+	tt.SetTitleBar(ui.TitleBar{Height: 44, Left: 0, Right: captionW, Bottom: 44})
+
+	// 1. Main Session Strip with Dock closed: rightmost dock launcher must stay left of Windows caption buttons.
+	app.DockOpen = false
+	tt.Frame()
+	agentsBtn, ok := tt.Find("Agents Dock")
+	if !ok {
+		t.Fatal("expected Agents Dock launcher in top session strip")
+	}
+	if rightEdge := agentsBtn.X + agentsBtn.W; rightEdge > maxAllowedRight {
+		t.Fatalf("top session strip overlapped Windows caption buttons: rightEdge=%.1f > %.1f", rightEdge, float32(maxAllowedRight))
+	}
+
+	// 2. Side-by-Side Workbench Dock open (even when set to minimum 340px width): Close Dock must stay clear of caption buttons.
+	closeDockLabel := "Close Dock (" + kbdModAlt("B") + ")"
+	app.DockWidth = 340
+	app.OpenDock(DockChanges)
+	tt.Frame()
+	closeDockBtn, ok := tt.Find(closeDockLabel)
+	if !ok {
+		t.Fatalf("expected %q button in Workbench Dock header", closeDockLabel)
+	}
+	if rightEdge := closeDockBtn.X + closeDockBtn.W; rightEdge > maxAllowedRight {
+		t.Fatalf("workbench dock header overlapped Windows caption buttons: rightEdge=%.1f > %.1f", rightEdge, float32(maxAllowedRight))
+	}
+
+	// 3. Maximized Workbench Dock: Close Dock must also stay clear of Windows caption buttons.
+	app.DockMaximized = true
+	tt.Frame()
+	closeMaxBtn, ok := tt.Find(closeDockLabel)
+	if !ok {
+		t.Fatalf("expected %q button in maximized Workbench Dock header", closeDockLabel)
+	}
+	if rightEdge := closeMaxBtn.X + closeMaxBtn.W; rightEdge > maxAllowedRight {
+		t.Fatalf("maximized workbench dock header overlapped Windows caption buttons: rightEdge=%.1f > %.1f", rightEdge, float32(maxAllowedRight))
+	}
+}

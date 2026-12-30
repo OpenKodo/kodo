@@ -168,15 +168,15 @@ func (a *App) renderMemoryModal(c *ui.Context, p Palette) {
 				for _, e := range entries {
 					ui.Row(c).FillWidth().Padding(9, 11).Radius(8).Background(p.Canvas).Border(1, p.Border).
 						Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).Children(func() {
-							ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-								ui.Text(c, e.Scope).Font(monoFont).FontSize(10).TextColor(p.Faint)
-								ui.Text(c, e.Content).FontSize(12).TextColor(p.ForegroundSoft).Wrap()
-							})
-							if ghostBtn(c, p, "Delete").Clicked() {
-								a.Engine.Memory.Delete(e.ID)
-								c.Toast("Deleted memory")
-							}
+						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+							ui.Text(c, e.Scope).Font(monoFont).FontSize(10).TextColor(p.Faint)
+							ui.Text(c, e.Content).FontSize(12).TextColor(p.ForegroundSoft).Wrap()
 						})
+						if ghostBtn(c, p, "Delete").Clicked() {
+							a.Engine.Memory.Delete(e.ID)
+							c.Toast("Deleted memory")
+						}
+					})
 				}
 			})
 		})

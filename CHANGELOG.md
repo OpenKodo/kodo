@@ -1,9 +1,14 @@
 # Changelog
 
-## Unreleased
+## v0.5.2 (2026-12-30) — Self-Updater, Cross-Platform Window Controls & Reliability Release
 
-### Highlights
-- **Auto-Update from GitHub Releases**: Kodo checks `OpenKodo/kodo` GitHub Releases on launch (configurable in `Settings → General → Updates`), downloads the platform archive, verifies it against the release's `SHA256SUMS.txt`, and installs it over the current binary or `Kodo.app` bundle. Includes `kodo update [--check]` / `kodo version` CLI commands, checksum-verified installs, and release builds now stamp their version for update comparison.
+### Highlights & Fixes
+- **Auto-Update from GitHub Releases (`#12`)**: Kodo checks `OpenKodo/kodo` GitHub Releases on launch (configurable in `Settings → General → Updates` and `⌘K` / `Ctrl+K`), downloads the matching OS/arch archive, verifies SHA-256 against `SHA256SUMS.txt`, extracts inside an `os.OpenRoot` confined sandbox, and atomically updates the binary or `Kodo.app` bundle. Adds `kodo version` and `kodo update [--check]` CLI commands.
+- **Windows & Linux Hidden-Titlebar Caption-Button Clearance (`#2`, `#14`)**: Top Session Strip, Side-by-Side Workbench Dock (including compact narrow-split overflow protection), and Settings Center now dynamically inset around native `c.TitleBar()` minimize/maximize/close controls on Windows and Linux, alongside OS-aware `Ctrl+` vs `⌘` shortcut labels, OpenType tabular numerals (`tnum`), and refined fenced code block headers.
+- **Bahasa Indonesia (`id`) Localization (`#5`)**: Complete 350+ string Bahasa Indonesia UI translation preserving Simplified Chinese (`zh`), English (`en`), and frozen index-0 KV prefix cache immutability.
+- **Git & Non-Git Pre-Turn Rollback Fidelity (`#4`, `#7`, `#8`)**: Preserves pre-existing `.gitignore` files and directories (`--directory -z`), restores pre-turn staged `.git/index` state idempotently from `~/.kodo/snapshots/`, and prevents file deletion beyond the 400-file backup cap in non-Git workspaces.
+- **Shell Execution Memory Bounds, Process-Group Cleanup & Sub-Agent Sandboxing (`#10`, `#13`)**: Streams shell output through an O(1)-memory `BoundedHeadTailBuffer`, terminates full descendant process groups on timeout/cancel (Unix `Setpgid` + Windows `taskkill /T /F`), uses `cmd.exe /C` on Windows, and enforces runtime `IsReadOnlyTool` allowlisting inside sub-agents.
+- **120Hz Dock Caching, Custom Compaction Threshold & Provider Wire Fixes (`#4`, `#6`, `#9`)**: Caches `Files` Explorer, file previews, and commit diffs per state signature; adds custom `40%–98%` Auto-Compaction Threshold input & steppers; invalidates `ReadCache` on context pruning/compaction; omits `temperature` on OpenAI reasoning models; and preserves Anthropic `thinking` signatures across multi-step tool loops.
 
 ## v0.5.1 (2026-12-28) — Security & Credential Hardening Release
 

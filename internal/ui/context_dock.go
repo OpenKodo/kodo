@@ -120,75 +120,75 @@ func (a *App) renderDockContextTab(c *ui.Context, p Palette, t *agent.Thread) {
 			ui.Row(c).FillWidth().Padding(14, 16).Radius(12).Background(p.Card).Border(1, p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Start).Gap(16).Wrap().Children(func() {
 
-					// Left: CONTEXT USED + HEALTHY Pill + 706K / 1M tokens + Headroom
-					ui.Column(c).Grow(1).MinWidth(180).Gap(5).Children(func() {
-						ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
-							ui.Text(c, a.tr("CONTEXT USED", "已用上下文")).FontSize(10).FontWeight(600).TextColor(p.MutedForeground).SingleLine()
-							pillBg := p.SuccessBg
-							pillFg := p.Success
-							healthLbl := a.tr("HEALTHY", "健康")
-							if rep.Health == "CRITICAL" {
-								pillBg = p.DestructiveBg
-								pillFg = p.Destructive
-								healthLbl = a.tr("CRITICAL", "接近上限")
-							} else if rep.Health == "ELEVATED" {
-								pillBg = p.QuestionBg
-								pillFg = p.Question
-								healthLbl = a.tr("ELEVATED", "偏高")
-							}
-							ui.Box(c).Padding(1.5, 7).Radius(10).Background(pillBg).Children(func() {
-								ui.Text(c, healthLbl).FontSize(9.5).FontWeight(600).TextColor(pillFg).SingleLine()
-							})
+				// Left: CONTEXT USED + HEALTHY Pill + 706K / 1M tokens + Headroom
+				ui.Column(c).Grow(1).MinWidth(180).Gap(5).Children(func() {
+					ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
+						ui.Text(c, a.tr("CONTEXT USED", "已用上下文")).FontSize(10).FontWeight(600).TextColor(p.MutedForeground).SingleLine()
+						pillBg := p.SuccessBg
+						pillFg := p.Success
+						healthLbl := a.tr("HEALTHY", "健康")
+						if rep.Health == "CRITICAL" {
+							pillBg = p.DestructiveBg
+							pillFg = p.Destructive
+							healthLbl = a.tr("CRITICAL", "接近上限")
+						} else if rep.Health == "ELEVATED" {
+							pillBg = p.QuestionBg
+							pillFg = p.Question
+							healthLbl = a.tr("ELEVATED", "偏高")
+						}
+						ui.Box(c).Padding(1.5, 7).Radius(10).Background(pillBg).Children(func() {
+							ui.Text(c, healthLbl).FontSize(9.5).FontWeight(600).TextColor(pillFg).SingleLine()
 						})
-
-						ui.Row(c).AlignItems(ui.Baseline).Gap(5).Children(func() {
-							ui.Text(c, formatCompactTokensUpper(rep.UsedTokens)).
-								FontFeatures("tnum").FontSize(23).FontWeight(600).TextColor(p.Foreground).SingleLine()
-							ui.Text(c, fmt.Sprintf("/ %s tokens", formatCompactTokensUpper(rep.WindowTokens))).
-								FontFeatures("tnum").FontSize(12).TextColor(p.MutedForeground).SingleLine()
-						})
-
-						ui.Text(c, fmt.Sprintf("%.0f%% FULL · ~%s %s",
-							rep.UsedPct,
-							formatIntCommas(rep.HeadroomReqs),
-							a.tr("REQUESTS OF HEADROOM", "轮剩余对话空间"),
-						)).FontFeatures("tnum").FontSize(10).FontWeight(500).TextColor(p.Faint).SingleLine()
 					})
 
-					// Right: PROMPT CACHE + 99.9% hit + Emerald Progress Bar + Cached/New breakdown
-					ui.Column(c).Grow(1).MinWidth(180).Gap(5).Children(func() {
-						ui.Text(c, a.tr("PROMPT CACHE", "前缀缓存命中率")).FontSize(10).FontWeight(600).TextColor(p.MutedForeground).SingleLine()
-
-						ui.Row(c).AlignItems(ui.Baseline).Gap(4).Children(func() {
-							hitStr := fmt.Sprintf("%.1f%%", rep.CacheHitPct)
-							if rep.CacheHitPct >= 99.9 {
-								hitStr = "99.9%"
-							}
-							ui.Text(c, hitStr).FontFeatures("tnum").FontSize(23).FontWeight(600).TextColor(p.Foreground).SingleLine()
-							ui.Text(c, a.tr("hit", "命中")).FontSize(12).TextColor(p.MutedForeground).SingleLine()
-						})
-
-						// Progress track
-						barFrac := float32(rep.CacheHitPct / 100.0)
-						if barFrac < 0 {
-							barFrac = 0
-						}
-						if barFrac > 1 {
-							barFrac = 1
-						}
-						ui.Box(c).FillWidth().Height(6).Radius(3).Background(p.Muted).Clip().Draw(func(painter *ui.Painter, r ui.Rect) {
-							if barFrac > 0.01 {
-								fillW := max(4, r.W*barFrac)
-								painter.Fill(ui.Rect{X: r.X, Y: r.Y, W: fillW, H: r.H}, p.Success, 3)
-							}
-						})
-
-						ui.Text(c, fmt.Sprintf("%s CACHED · %s NEW",
-							formatCompactTokensUpper(rep.CachedTokens),
-							formatCompactTokensUpper(rep.NewTokens),
-						)).FontFeatures("tnum").FontSize(10).FontWeight(500).TextColor(p.Faint).SingleLine()
+					ui.Row(c).AlignItems(ui.Baseline).Gap(5).Children(func() {
+						ui.Text(c, formatCompactTokensUpper(rep.UsedTokens)).
+							FontFeatures("tnum").FontSize(23).FontWeight(600).TextColor(p.Foreground).SingleLine()
+						ui.Text(c, fmt.Sprintf("/ %s tokens", formatCompactTokensUpper(rep.WindowTokens))).
+							FontFeatures("tnum").FontSize(12).TextColor(p.MutedForeground).SingleLine()
 					})
+
+					ui.Text(c, fmt.Sprintf("%.0f%% FULL · ~%s %s",
+						rep.UsedPct,
+						formatIntCommas(rep.HeadroomReqs),
+						a.tr("REQUESTS OF HEADROOM", "轮剩余对话空间"),
+					)).FontFeatures("tnum").FontSize(10).FontWeight(500).TextColor(p.Faint).SingleLine()
 				})
+
+				// Right: PROMPT CACHE + 99.9% hit + Emerald Progress Bar + Cached/New breakdown
+				ui.Column(c).Grow(1).MinWidth(180).Gap(5).Children(func() {
+					ui.Text(c, a.tr("PROMPT CACHE", "前缀缓存命中率")).FontSize(10).FontWeight(600).TextColor(p.MutedForeground).SingleLine()
+
+					ui.Row(c).AlignItems(ui.Baseline).Gap(4).Children(func() {
+						hitStr := fmt.Sprintf("%.1f%%", rep.CacheHitPct)
+						if rep.CacheHitPct >= 99.9 {
+							hitStr = "99.9%"
+						}
+						ui.Text(c, hitStr).FontFeatures("tnum").FontSize(23).FontWeight(600).TextColor(p.Foreground).SingleLine()
+						ui.Text(c, a.tr("hit", "命中")).FontSize(12).TextColor(p.MutedForeground).SingleLine()
+					})
+
+					// Progress track
+					barFrac := float32(rep.CacheHitPct / 100.0)
+					if barFrac < 0 {
+						barFrac = 0
+					}
+					if barFrac > 1 {
+						barFrac = 1
+					}
+					ui.Box(c).FillWidth().Height(6).Radius(3).Background(p.Muted).Clip().Draw(func(painter *ui.Painter, r ui.Rect) {
+						if barFrac > 0.01 {
+							fillW := max(4, r.W*barFrac)
+							painter.Fill(ui.Rect{X: r.X, Y: r.Y, W: fillW, H: r.H}, p.Success, 3)
+						}
+					})
+
+					ui.Text(c, fmt.Sprintf("%s CACHED · %s NEW",
+						formatCompactTokensUpper(rep.CachedTokens),
+						formatCompactTokensUpper(rep.NewTokens),
+					)).FontFeatures("tnum").FontSize(10).FontWeight(500).TextColor(p.Faint).SingleLine()
+				})
+			})
 
 			// 2. PROPORTIONAL BENTO TREEMAP MOSAIC + DIAGONAL-HATCHED FREE SPACE TILE (Matches Fig 1!)
 			a.renderContextTreemap(c, p, rep, styles)
@@ -228,30 +228,30 @@ func (a *App) renderDockContextTab(c *ui.Context, p Palette, t *agent.Thread) {
 				if t != nil && (rep.ImageCount > 0 || rep.LargeToolCount > 0 || len(t.Turns) >= 2) {
 					ui.Row(c).FillWidth().Padding(8, 10).Radius(9).Background(p.Canvas).Border(1, p.Border).
 						Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Wrap().Children(func() {
-							ui.Text(c, a.tr("Quick Prune:", "定点瘦身:")).FontSize(11).FontWeight(500).TextColor(p.MutedForeground).SingleLine()
-							ui.Row(c).Gap(5).Wrap().Children(func() {
-								if rep.ImageCount > 0 {
-									imgBtnLbl := a.trf("Drop %d Image(s) (-%s)", "清理全部 %d 张图片 (-%s)", rep.ImageCount, formatCompactTokensUpper(rep.ImageTokens))
-									if toolbarPill(c, p, IconTrash, imgBtnLbl, false, false).Clicked() {
-										freed := a.Engine.PruneAllContextImages(t.ID)
-										c.Toast(a.trf("Removed images (-%s tokens)", "已从上下文移除图片 (-%s tokens)", formatIntCommas(freed)))
-									}
+						ui.Text(c, a.tr("Quick Prune:", "定点瘦身:")).FontSize(11).FontWeight(500).TextColor(p.MutedForeground).SingleLine()
+						ui.Row(c).Gap(5).Wrap().Children(func() {
+							if rep.ImageCount > 0 {
+								imgBtnLbl := a.trf("Drop %d Image(s) (-%s)", "清理全部 %d 张图片 (-%s)", rep.ImageCount, formatCompactTokensUpper(rep.ImageTokens))
+								if toolbarPill(c, p, IconTrash, imgBtnLbl, false, false).Clicked() {
+									freed := a.Engine.PruneAllContextImages(t.ID)
+									c.Toast(a.trf("Removed images (-%s tokens)", "已从上下文移除图片 (-%s tokens)", formatIntCommas(freed)))
 								}
-								if rep.LargeToolCount > 0 {
-									toolLbl := a.trf("Trim %d Large Tool Output(s)", "清理 %d 条大体积工具输出", rep.LargeToolCount)
-									if toolbarPill(c, p, IconSliders, toolLbl, false, false).Clicked() {
-										freed := a.Engine.PruneLargeToolOutputs(t.ID)
-										c.Toast(a.trf("Trimmed tool outputs (-%s tokens)", "已清理大体积工具输出 (-%s tokens)", formatIntCommas(freed)))
-									}
+							}
+							if rep.LargeToolCount > 0 {
+								toolLbl := a.trf("Trim %d Large Tool Output(s)", "清理 %d 条大体积工具输出", rep.LargeToolCount)
+								if toolbarPill(c, p, IconSliders, toolLbl, false, false).Clicked() {
+									freed := a.Engine.PruneLargeToolOutputs(t.ID)
+									c.Toast(a.trf("Trimmed tool outputs (-%s tokens)", "已清理大体积工具输出 (-%s tokens)", formatIntCommas(freed)))
 								}
-								if len(t.Turns) >= 2 {
-									if toolbarPill(c, p, IconBolt, a.tr("Compact History", "压缩早期对话"), false, false).Clicked() {
-										a.Engine.CompactThread(t.ID)
-										c.Toast(a.tr("Running prefix-preserving compaction…", "正在执行保留前缀的上下文压缩…"))
-									}
+							}
+							if len(t.Turns) >= 2 {
+								if toolbarPill(c, p, IconBolt, a.tr("Compact History", "压缩早期对话"), false, false).Clicked() {
+									a.Engine.CompactThread(t.ID)
+									c.Toast(a.tr("Running prefix-preserving compaction…", "正在执行保留前缀的上下文压缩…"))
 								}
-							})
+							}
 						})
+					})
 				}
 			})
 
@@ -259,18 +259,18 @@ func (a *App) renderDockContextTab(c *ui.Context, p Palette, t *agent.Thread) {
 			ui.Column(c).FillWidth().Radius(12).Background(p.Card).Border(1, p.Border).Clip().Children(func() {
 				ui.Row(c).FillWidth().Padding(10, 12).BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).Wrap().Children(func() {
-						ui.Text(c, a.tr("CONTENTS", "上下文构成明细")).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground).SingleLine()
-						segmentedControl(c, p, []segmentOption{
-							{ID: "all", Label: a.tr("All", "全部")},
-							{ID: "images", Label: a.tr("Images", "图片")},
-							{ID: "files", Label: a.tr("Files", "文件")},
-							{ID: "tool_results", Label: a.tr("Tools Out", "工具结果")},
-							{ID: "conversation", Label: a.tr("Turns", "对话")},
-							{ID: "system", Label: a.tr("System", "系统")},
-						}, a.ContextFilterCat, func(v string) {
-							a.ContextFilterCat = v
-						})
+					ui.Text(c, a.tr("CONTENTS", "上下文构成明细")).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground).SingleLine()
+					segmentedControl(c, p, []segmentOption{
+						{ID: "all", Label: a.tr("All", "全部")},
+						{ID: "images", Label: a.tr("Images", "图片")},
+						{ID: "files", Label: a.tr("Files", "文件")},
+						{ID: "tool_results", Label: a.tr("Tools Out", "工具结果")},
+						{ID: "conversation", Label: a.tr("Turns", "对话")},
+						{ID: "system", Label: a.tr("System", "系统")},
+					}, a.ContextFilterCat, func(v string) {
+						a.ContextFilterCat = v
 					})
+				})
 
 				var visible []agent.ContextItem
 				for _, it := range rep.Items {

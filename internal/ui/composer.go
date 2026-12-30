@@ -332,77 +332,77 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 			if len(queued) > 0 && t != nil {
 				ui.Column(c).FillWidth().Padding(7, 11).Radius(10).Background(p.Canvas).
 					Border(1, p.Border).Gap(5).Children(func() {
-						ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-							ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-								ui.Icon(c, IconHistory).Size(12, 12).TextColor(p.MutedForeground)
-								qLabel := fmt.Sprintf("%d queued messages", len(queued))
-								if len(queued) == 1 {
-									qLabel = "1 queued message"
+					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
+						ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+							ui.Icon(c, IconHistory).Size(12, 12).TextColor(p.MutedForeground)
+							qLabel := fmt.Sprintf("%d queued messages", len(queued))
+							if len(queued) == 1 {
+								qLabel = "1 queued message"
+							}
+							ui.Text(c, qLabel).
+								FontSize(11).FontWeight(600).TextColor(p.MutedForeground)
+						})
+					})
+					for _, qp := range queued {
+						qid := qp.ID
+						qText := qp.Text
+						ui.Row(c).FillWidth().Padding(5, 8).Radius(7).Background(p.Card).Border(1, p.Border).
+							Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).Children(func() {
+							ui.Text(c, qText).FontSize(12).TextColor(p.ForegroundSoft).MaxLines(1).Grow(1)
+							ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(3).Children(func() {
+								if toolbarPill(c, p, IconBolt, "Steer now", false, false).Clicked() {
+									a.Engine.PromoteQueuedToSteer(t.ID, qid)
+									c.Toast("Injected as live steer instruction")
 								}
-								ui.Text(c, qLabel).
-									FontSize(11).FontWeight(600).TextColor(p.MutedForeground)
+								if iconBtn(c, p, IconEdit, 11.5, false, "Edit queued prompt").Clicked() {
+									if popped, ok := a.Engine.RemoveQueuedPrompt(t.ID, qid); ok {
+										a.ComposerText = popped.Text
+										a.AttachedFiles = popped.AttachedFiles
+										a.Attachments = popped.Attachments
+									}
+								}
+								if iconBtn(c, p, IconX, 11.5, false, "Remove").Clicked() {
+									a.Engine.RemoveQueuedPrompt(t.ID, qid)
+								}
 							})
 						})
-						for _, qp := range queued {
-							qid := qp.ID
-							qText := qp.Text
-							ui.Row(c).FillWidth().Padding(5, 8).Radius(7).Background(p.Card).Border(1, p.Border).
-								Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).Children(func() {
-									ui.Text(c, qText).FontSize(12).TextColor(p.ForegroundSoft).MaxLines(1).Grow(1)
-									ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(3).Children(func() {
-										if toolbarPill(c, p, IconBolt, "Steer now", false, false).Clicked() {
-											a.Engine.PromoteQueuedToSteer(t.ID, qid)
-											c.Toast("Injected as live steer instruction")
-										}
-										if iconBtn(c, p, IconEdit, 11.5, false, "Edit queued prompt").Clicked() {
-											if popped, ok := a.Engine.RemoveQueuedPrompt(t.ID, qid); ok {
-												a.ComposerText = popped.Text
-												a.AttachedFiles = popped.AttachedFiles
-												a.Attachments = popped.Attachments
-											}
-										}
-										if iconBtn(c, p, IconX, 11.5, false, "Remove").Clicked() {
-											a.Engine.RemoveQueuedPrompt(t.ID, qid)
-										}
-									})
-								})
-						}
-					})
+					}
+				})
 			}
 
 			// 2. Quote / Reply Bar
 			if a.ComposerQuote != "" {
 				ui.Row(c).FillWidth().Padding(6, 11).Radius(9).Background(p.Canvas).Border(1, p.Border).
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).Children(func() {
-						ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(7).Children(func() {
-							ui.Icon(c, IconQuote).Size(12, 12).TextColor(p.Ember)
-							ui.Text(c, strings.ReplaceAll(a.ComposerQuote, "\n", " ")).
-								FontSize(11.5).TextColor(p.MutedForeground).MaxLines(1)
-						})
-						if iconBtn(c, p, IconX, 12, false, "Clear quote").Clicked() {
-							a.ComposerQuote = ""
-						}
+					ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(7).Children(func() {
+						ui.Icon(c, IconQuote).Size(12, 12).TextColor(p.Ember)
+						ui.Text(c, strings.ReplaceAll(a.ComposerQuote, "\n", " ")).
+							FontSize(11.5).TextColor(p.MutedForeground).MaxLines(1)
 					})
+					if iconBtn(c, p, IconX, 12, false, "Clear quote").Clicked() {
+						a.ComposerQuote = ""
+					}
+				})
 			}
 
 			// 3. Stashed Draft Restore Pill (⌘S)
 			if stashed != "" && strings.TrimSpace(a.ComposerText) == "" && t != nil {
 				ui.Row(c).FillWidth().Padding(5, 11).Radius(8).Background(p.Canvas).Border(1, p.Border).
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-							ui.Icon(c, IconHistory).Size(12, 12).TextColor(p.MutedForeground)
-							ui.Text(c, "Stashed draft: "+truncateSingle(stashed, 48)).FontSize(11.5).TextColor(p.MutedForeground)
-						})
-						ui.Row(c).Gap(4).Children(func() {
-						if toolbarPill(c, p, nil, "Restore ("+kbdMod("S")+")", false, false).Clicked() {
-								a.ComposerText = t.StashedDraft
-								t.StashedDraft = ""
-							}
-							if iconBtn(c, p, IconX, 11.5, false, "Discard stash").Clicked() {
-								t.StashedDraft = ""
-							}
-						})
+					ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+						ui.Icon(c, IconHistory).Size(12, 12).TextColor(p.MutedForeground)
+						ui.Text(c, "Stashed draft: "+truncateSingle(stashed, 48)).FontSize(11.5).TextColor(p.MutedForeground)
 					})
+					ui.Row(c).Gap(4).Children(func() {
+						if toolbarPill(c, p, nil, "Restore ("+kbdMod("S")+")", false, false).Clicked() {
+							a.ComposerText = t.StashedDraft
+							t.StashedDraft = ""
+						}
+						if iconBtn(c, p, IconX, 11.5, false, "Discard stash").Clicked() {
+							t.StashedDraft = ""
+						}
+					})
+				})
 			}
 
 			// 4. Main Unified Composer Card
@@ -431,9 +431,9 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 					ui.Row(c).FillWidth().Padding(8, 14).Background(p.QuestionBg).
 						BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 						AlignItems(ui.Center).Justify(ui.Center).Gap(8).Children(func() {
-							ui.Icon(c, IconPaperclip).Size(13, 13).TextColor(p.Ember)
-							ui.Text(c, "Drop images or workspace files to attach").FontSize(12).FontWeight(500).TextColor(p.Ember)
-						})
+						ui.Icon(c, IconPaperclip).Size(13, 13).TextColor(p.Ember)
+						ui.Text(c, "Drop images or workspace files to attach").FontSize(12).FontWeight(500).TextColor(p.Ember)
+					})
 				}
 
 				// Rich Attachment Shelf: GPU 44x44 Image Thumbnails + @file Context Pills
@@ -445,38 +445,38 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 								entry := a.Media.Get(ws, att.Path)
 								ui.Row(c).Height(44).Padding(3, 8, 3, 4).Radius(8).Background(p.Muted).Border(1, p.Border).
 									AlignItems(ui.Center).Gap(7).Children(func() {
-										if entry.kind == mediaBitmap && entry.bitmap != nil {
-											imgThumb := ui.Box(c).Size(36, 36).Radius(5).Clip().Cursor(ui.CursorPointer).Children(func() {
-												ui.Image(c, entry.bitmap).Size(36, 36)
-											})
-											if imgThumb.Clicked() {
-												a.LightboxSrc = att.Path
-												a.LightboxTitle = att.Name
-												a.LightboxOpen = true
-											}
-										} else {
-											ui.Icon(c, IconCamera).Size(14, 14).TextColor(p.Ember)
-										}
-										ui.Text(c, att.Name).Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft).MaxLines(1)
-										rm := ui.Box(c).Size(18, 18).Radius(4).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Children(func() {
-											ui.Icon(c, IconX).Size(10.5, 10.5).TextColor(p.Faint)
+									if entry.kind == mediaBitmap && entry.bitmap != nil {
+										imgThumb := ui.Box(c).Size(36, 36).Radius(5).Clip().Cursor(ui.CursorPointer).Children(func() {
+											ui.Image(c, entry.bitmap).Size(36, 36)
 										})
-										if rm.Clicked() {
-											a.Attachments = append(a.Attachments[:ai], a.Attachments[ai+1:]...)
+										if imgThumb.Clicked() {
+											a.LightboxSrc = att.Path
+											a.LightboxTitle = att.Name
+											a.LightboxOpen = true
 										}
+									} else {
+										ui.Icon(c, IconCamera).Size(14, 14).TextColor(p.Ember)
+									}
+									ui.Text(c, att.Name).Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft).MaxLines(1)
+									rm := ui.Box(c).Size(18, 18).Radius(4).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Children(func() {
+										ui.Icon(c, IconX).Size(10.5, 10.5).TextColor(p.Faint)
 									})
+									if rm.Clicked() {
+										a.Attachments = append(a.Attachments[:ai], a.Attachments[ai+1:]...)
+									}
+								})
 							} else {
 								ui.Row(c).Height(26).Padding(0, 8).Radius(6).Background(p.Muted).Border(1, p.Border).
 									AlignItems(ui.Center).Gap(5).Children(func() {
-										ui.Icon(c, IconPaperclip).Size(11, 11).TextColor(p.MutedForeground)
-										ui.Text(c, att.Name).Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft).SingleLine()
-										rm := ui.Box(c).Size(16, 16).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Children(func() {
-											ui.Icon(c, IconX).Size(10, 10).TextColor(p.Faint)
-										})
-										if rm.Clicked() {
-											a.Attachments = append(a.Attachments[:ai], a.Attachments[ai+1:]...)
-										}
+									ui.Icon(c, IconPaperclip).Size(11, 11).TextColor(p.MutedForeground)
+									ui.Text(c, att.Name).Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft).SingleLine()
+									rm := ui.Box(c).Size(16, 16).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Children(func() {
+										ui.Icon(c, IconX).Size(10, 10).TextColor(p.Faint)
 									})
+									if rm.Clicked() {
+										a.Attachments = append(a.Attachments[:ai], a.Attachments[ai+1:]...)
+									}
+								})
 							}
 						}
 
@@ -492,15 +492,15 @@ func (a *App) renderComposerSection(c *ui.Context, p Palette, t *agent.Thread, m
 							}
 							ui.Row(c).Height(26).Padding(0, 8).Radius(6).Background(p.Muted).Border(1, p.Border).
 								AlignItems(ui.Center).Gap(5).Children(func() {
-									ui.Icon(c, pillIc).Size(11.5, 11.5).TextColor(p.MutedForeground)
-									ui.Text(c, rel).Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft).SingleLine()
-									rm := ui.Box(c).Size(16, 16).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Children(func() {
-										ui.Icon(c, IconX).Size(10, 10).TextColor(p.Faint)
-									})
-									if rm.Clicked() {
-										a.AttachedFiles = append(a.AttachedFiles[:fi], a.AttachedFiles[fi+1:]...)
-									}
+								ui.Icon(c, pillIc).Size(11.5, 11.5).TextColor(p.MutedForeground)
+								ui.Text(c, rel).Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft).SingleLine()
+								rm := ui.Box(c).Size(16, 16).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Children(func() {
+									ui.Icon(c, IconX).Size(10, 10).TextColor(p.Faint)
 								})
+								if rm.Clicked() {
+									a.AttachedFiles = append(a.AttachedFiles[:fi], a.AttachedFiles[fi+1:]...)
+								}
+							})
 						}
 					})
 				}
@@ -1258,32 +1258,32 @@ func (a *App) renderGroupedModelPopover(c *ui.Context, p Palette, anchor ui.Elem
 			ui.Row(c).FillWidth().Height(35).Padding(0, 8, 0, 11).
 				BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 				AlignItems(ui.Center).Gap(6).Children(func() {
-					ui.Icon(c, IconSearch).Size(13, 13).TextColor(p.Faint)
-					searchIn := ui.TextInputBase(c, &a.ModelSearch).Grow(1).MinWidth(0).FontSize(12.5).TextColor(p.Foreground).
-						Placeholder("Search models…").PlaceholderColor(p.Faint).AutoFocus()
-					searchIn.OnTextKey(func(k ui.TextKey) bool {
-						if len(flat) == 0 {
-							return false
-						}
-						switch k.Key {
-						case ui.KeyDown:
-							a.ModelSelected = (a.ModelSelected + 1) % len(flat)
-							return true
-						case ui.KeyUp:
-							a.ModelSelected = (a.ModelSelected - 1 + len(flat)) % len(flat)
-							return true
-						case ui.KeyEnter:
-							selectModel(flat[a.ModelSelected].Ref)
-							return true
-						}
+				ui.Icon(c, IconSearch).Size(13, 13).TextColor(p.Faint)
+				searchIn := ui.TextInputBase(c, &a.ModelSearch).Grow(1).MinWidth(0).FontSize(12.5).TextColor(p.Foreground).
+					Placeholder("Search models…").PlaceholderColor(p.Faint).AutoFocus()
+				searchIn.OnTextKey(func(k ui.TextKey) bool {
+					if len(flat) == 0 {
 						return false
-					})
-					syncBtn := iconBtn(c, p, IconRefresh, 12, false, "Sync /models from API endpoints")
-					if syncBtn.Clicked() {
-						a.Engine.SyncAllProviderModels()
-						c.Toast("Syncing live /models from enabled providers…")
 					}
+					switch k.Key {
+					case ui.KeyDown:
+						a.ModelSelected = (a.ModelSelected + 1) % len(flat)
+						return true
+					case ui.KeyUp:
+						a.ModelSelected = (a.ModelSelected - 1 + len(flat)) % len(flat)
+						return true
+					case ui.KeyEnter:
+						selectModel(flat[a.ModelSelected].Ref)
+						return true
+					}
+					return false
 				})
+				syncBtn := iconBtn(c, p, IconRefresh, 12, false, "Sync /models from API endpoints")
+				if syncBtn.Clicked() {
+					a.Engine.SyncAllProviderModels()
+					c.Toast("Syncing live /models from enabled providers…")
+				}
+			})
 
 			ui.Scroll(c).FillWidth().MaxHeight(396).Padding(6).Children(func() {
 				kbMoved := a.ModelSelected != a.ModelLastSel
@@ -1518,9 +1518,9 @@ func (a *App) renderSlashAnchoredPopover(c *ui.Context, p Palette, anchor ui.Ele
 			ui.Row(c).FillWidth().Height(30).Padding(0, 11).
 				BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, a.tr("Slash Actions, Prompts & Skills", "快捷指令、提示词与技能")).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
-					ui.Text(c, "↑↓ · Tab/↵").Font(monoFont).FontSize(10).TextColor(p.Faint)
-				})
+				ui.Text(c, a.tr("Slash Actions, Prompts & Skills", "快捷指令、提示词与技能")).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
+				ui.Text(c, "↑↓ · Tab/↵").Font(monoFont).FontSize(10).TextColor(p.Faint)
+			})
 			// Snapped height: 1 section header (20px) + 7 rows * 28px + gaps + pad = 238px (zero half-clipped rows!)
 			ui.Scroll(c).FillWidth().MaxHeight(238).Padding(5).Children(func() {
 				ui.Column(c).FillWidth().Gap(2).Children(func() {
@@ -1625,9 +1625,9 @@ func (a *App) renderRefAnchoredPopover(c *ui.Context, p Palette, anchor ui.Eleme
 				ui.Row(c).FillWidth().Height(30).Padding(0, 11).
 					BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, a.tr("Reference Context (@)", "引用上下文 (@)")).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
-						ui.Text(c, "↑↓ · Tab/↵").Font(monoFont).FontSize(10).TextColor(p.Faint)
-					})
+					ui.Text(c, a.tr("Reference Context (@)", "引用上下文 (@)")).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
+					ui.Text(c, "↑↓ · Tab/↵").Font(monoFont).FontSize(10).TextColor(p.Faint)
+				})
 			}
 
 			kbMoved := a.RefSelected != a.RefLastSel
@@ -1737,23 +1737,23 @@ func (a *App) renderToolsCapabilitiesPopover(c *ui.Context, p Palette, anchor ui
 			ui.Row(c).FillWidth().Padding(6, 10).
 				BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					segmentedControl(c, p, []segmentOption{
-						{ID: "tools", Label: "Tools & MCP"},
-						{ID: "skills", Label: "Skills"},
-					}, a.ToolsTab, func(tab string) {
-						a.ToolsTab = tab
-					})
-					if a.ToolsTab == "tools" {
-						ui.Row(c).Gap(3).Children(func() {
-							if toolbarPill(c, p, nil, "Select all", false, false).Clicked() {
-								a.Engine.SetAllToolsEnabled(true)
-							}
-							if toolbarPill(c, p, nil, "Clear", false, false).Clicked() {
-								a.Engine.SetAllToolsEnabled(false)
-							}
-						})
-					}
+				segmentedControl(c, p, []segmentOption{
+					{ID: "tools", Label: "Tools & MCP"},
+					{ID: "skills", Label: "Skills"},
+				}, a.ToolsTab, func(tab string) {
+					a.ToolsTab = tab
 				})
+				if a.ToolsTab == "tools" {
+					ui.Row(c).Gap(3).Children(func() {
+						if toolbarPill(c, p, nil, "Select all", false, false).Clicked() {
+							a.Engine.SetAllToolsEnabled(true)
+						}
+						if toolbarPill(c, p, nil, "Clear", false, false).Clicked() {
+							a.Engine.SetAllToolsEnabled(false)
+						}
+					})
+				}
+			})
 
 			q := strings.ToLower(strings.TrimSpace(a.ToolsSearch))
 			// Exact snapped height: 12px pad + 2 headers (44px) + 6 rows * 38px (228px) + 6 * 2px gaps (12px) = 296px (zero half-clipped switches!)
@@ -1812,14 +1812,14 @@ func (a *App) renderToolsCapabilitiesPopover(c *ui.Context, p Palette, anchor ui
 						enabled := a.Engine.IsToolEnabled(name)
 						ui.Row(c).FillWidth().Height(38).Padding(0, 6).Radius(7).
 							Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(10).Children(func() {
-								ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-									ui.Text(c, humanTitle).FontSize(12).FontWeight(500).TextColor(p.Foreground).SingleLine()
-									ui.Text(c, humanDesc).FontSize(10.5).TextColor(p.MutedForeground).MaxLines(1)
-								})
-								if compactSwitch(c, p, &enabled) {
-									a.Engine.ToggleTool(name)
-								}
+							ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+								ui.Text(c, humanTitle).FontSize(12).FontWeight(500).TextColor(p.Foreground).SingleLine()
+								ui.Text(c, humanDesc).FontSize(10.5).TextColor(p.MutedForeground).MaxLines(1)
 							})
+							if compactSwitch(c, p, &enabled) {
+								a.Engine.ToggleTool(name)
+							}
+						})
 					}
 
 					if a.Engine.MCP != nil {
@@ -1836,11 +1836,11 @@ func (a *App) renderToolsCapabilitiesPopover(c *ui.Context, p Palette, anchor ui
 								enabled := a.Engine.IsToolEnabled(name)
 								ui.Row(c).FillWidth().Height(34).Padding(0, 6).Radius(7).
 									Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(10).Children(func() {
-										ui.Text(c, name).Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft).MaxLines(1).Grow(1)
-										if compactSwitch(c, p, &enabled) {
-											a.Engine.ToggleTool(name)
-										}
-									})
+									ui.Text(c, name).Font(monoFont).FontSize(11).TextColor(p.ForegroundSoft).MaxLines(1).Grow(1)
+									if compactSwitch(c, p, &enabled) {
+										a.Engine.ToggleTool(name)
+									}
+								})
 							}
 						}
 					}

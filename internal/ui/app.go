@@ -210,39 +210,39 @@ type App struct {
 	UpdateProgress   int
 
 	// Full-Window Settings Center (⌘,) & Command Palette (⌘K) & Session Creation
-	SettingsOpen       bool
-	SettingsSection    string
-	SettingsSearch     string
-	SelectedProviderID string
-	ShowProviderAPIKey bool
-	ProviderTestStatus string
-	NewCustomProvOpen  bool
-	NewProvName        string
-	NewProvURL         string
-	NewProvKey         string
-	NewProvFormat      string
-	NewModelIDDraft    string
-	NewAllowCmdDraft   string
-	NewPromptName      string
-	NewPromptDesc      string
-	NewPromptBody      string
-	NewAgentName       string
-	NewAgentRole       string
-	NewAgentPrompt     string
-	NewSSHLabel        string
-	NewSSHHost         string
-	NewSSHDir          string
-	MCPSubTab             string // "installed" | "presets"
-	NewMCPName            string
-	NewMCPCmd             string
-	NewMCPArgs            string
-	NewMCPEnv             string
-	EditingMCPName        string
-	EditMCPCmd            string
-	EditMCPArgs           string
-	EditMCPEnv            string
-	ArchitectModelPopover bool
-	ExpandedSkillPath  string
+	SettingsOpen           bool
+	SettingsSection        string
+	SettingsSearch         string
+	SelectedProviderID     string
+	ShowProviderAPIKey     bool
+	ProviderTestStatus     string
+	NewCustomProvOpen      bool
+	NewProvName            string
+	NewProvURL             string
+	NewProvKey             string
+	NewProvFormat          string
+	NewModelIDDraft        string
+	NewAllowCmdDraft       string
+	NewPromptName          string
+	NewPromptDesc          string
+	NewPromptBody          string
+	NewAgentName           string
+	NewAgentRole           string
+	NewAgentPrompt         string
+	NewSSHLabel            string
+	NewSSHHost             string
+	NewSSHDir              string
+	MCPSubTab              string // "installed" | "presets"
+	NewMCPName             string
+	NewMCPCmd              string
+	NewMCPArgs             string
+	NewMCPEnv              string
+	EditingMCPName         string
+	EditMCPCmd             string
+	EditMCPArgs            string
+	EditMCPEnv             string
+	ArchitectModelPopover  bool
+	ExpandedSkillPath      string
 	SkillSearchQuery       string
 	MemoryModalOpen        bool
 	MemorySearchQuery      string
@@ -267,9 +267,9 @@ type App struct {
 	CmdLastSel  int
 
 	// 120Hz Frame Cache for Git Diff & Status Docks (eliminates synchronous git subprocesses per frame)
-	cachedDiffKey   string
-	cachedDiffAt    time.Time
-	cachedDiffs     []worktree.FileDiff
+	cachedDiffKey        string
+	cachedDiffAt         time.Time
+	cachedDiffs          []worktree.FileDiff
 	cachedStatusKey      string
 	cachedStatusAt       time.Time
 	cachedStatus         worktree.DetailedGitStatus
@@ -298,15 +298,15 @@ func NewApp(engine *agent.Engine) *App {
 		hist = []string{activeID}
 	}
 	return &App{
-		Engine:             engine,
-		Dark:               engine.Config.DarkTheme,
-		ShowSidebar:        true,
-		SidebarWidth:       248,
-		DockOpen:           false,
-		DockWidth:          dockW,
-		DockTab:            DockChanges,
-		CollapsedProjects:  map[string]bool{},
-		SelectedThreads:    map[string]bool{},
+		Engine:               engine,
+		Dark:                 engine.Config.DarkTheme,
+		ShowSidebar:          true,
+		SidebarWidth:         248,
+		DockOpen:             false,
+		DockWidth:            dockW,
+		DockTab:              DockChanges,
+		CollapsedProjects:    map[string]bool{},
+		SelectedThreads:      map[string]bool{},
 		NavHistory:           hist,
 		NavIndex:             0,
 		PromptHistoryIdx:     -1,
@@ -343,19 +343,19 @@ func NewApp(engine *agent.Engine) *App {
 		MediaStudioSize:      "1024x1024",
 		MediaStudioSeconds:   5,
 		MediaStudioRes:       "720p",
-		SkillsSubTab:       "skills",
-		SettingsSection:    "general",
-		SelectedProviderID: "openkodo",
-		NewProvFormat:      "openai-chat",
-		MCPSubTab:          "installed",
-		NewMemoryScope:     "global",
-		NewSessionDir:      engine.Config.Workspace,
-		NewSessionIsolate:  engine.Config.AutoWorktree,
-		NewSSHDir:          "~",
-		DraftAPIKey:        engine.Config.APIKey,
-		DraftBaseURL:       engine.Config.BaseURL,
-		DraftWorkspace:     engine.Config.Workspace,
-		Media:              NewMediaCache(engine.OnInvalidate),
+		SkillsSubTab:         "skills",
+		SettingsSection:      "general",
+		SelectedProviderID:   "openkodo",
+		NewProvFormat:        "openai-chat",
+		MCPSubTab:            "installed",
+		NewMemoryScope:       "global",
+		NewSessionDir:        engine.Config.Workspace,
+		NewSessionIsolate:    engine.Config.AutoWorktree,
+		NewSSHDir:            "~",
+		DraftAPIKey:          engine.Config.APIKey,
+		DraftBaseURL:         engine.Config.BaseURL,
+		DraftWorkspace:       engine.Config.Workspace,
+		Media:                NewMediaCache(engine.OnInvalidate),
 	}
 }
 
@@ -959,13 +959,17 @@ func (a *App) renderWorkbenchLayout(c *ui.Context, p Palette) {
 			return
 		}
 		if a.DockOpen {
+			dockMin := max(float32(360), 292+c.TitleBar().Right)
+			if a.DockWidth < dockMin {
+				a.DockWidth = dockMin
+			}
 			ui.Split(c, &a.DockWidth, func() {
 				a.renderCenterChatPane(c, p, t)
 			}, func() {
 				a.renderWorkbenchDock(c, p, t)
 			}).SplitSecond().SplitGap(0).SplitLimits(ui.SplitLimits{
 				FirstMin:  420,
-				SecondMin: 360,
+				SecondMin: dockMin,
 				SecondMax: 880,
 			}).Fill()
 			return

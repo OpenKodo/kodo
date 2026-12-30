@@ -52,70 +52,70 @@ func (a *App) renderSettingsCenter(c *ui.Context, p Palette) {
 		ui.Column(c).Width(228).FillHeight().Background(p.Sidebar).
 			BorderWidth(0, 1, 0, 0).BorderColor(p.Border).Children(func() {
 			ui.Box(c).FillWidth().Height(titleBarTopSpacer(c)).DragWindow()
-				ui.Box(c).FillWidth().Padding(0, 10, 6, 10).Children(func() {
-					backRow := ui.Row(c).FillWidth().Height(30).Padding(0, 10).Radius(7).
-						AlignItems(ui.Center).Gap(7).Cursor(ui.CursorPointer)
-					if backRow.Hovered() {
-						backRow.Background(p.Muted)
-					}
-					backRow.Children(func() {
-						ui.Icon(c, IconArrowLeft).Size(13, 13).TextColor(p.MutedForeground)
-						ui.Text(c, a.tr("Back to Chat", "返回对话")).FontSize(12.5).FontWeight(500).TextColor(p.ForegroundSoft)
-					})
-					if backRow.Clicked() {
-						a.SettingsOpen = false
-					}
+			ui.Box(c).FillWidth().Padding(0, 10, 6, 10).Children(func() {
+				backRow := ui.Row(c).FillWidth().Height(30).Padding(0, 10).Radius(7).
+					AlignItems(ui.Center).Gap(7).Cursor(ui.CursorPointer)
+				if backRow.Hovered() {
+					backRow.Background(p.Muted)
+				}
+				backRow.Children(func() {
+					ui.Icon(c, IconArrowLeft).Size(13, 13).TextColor(p.MutedForeground)
+					ui.Text(c, a.tr("Back to Chat", "返回对话")).FontSize(12.5).FontWeight(500).TextColor(p.ForegroundSoft)
 				})
+				if backRow.Clicked() {
+					a.SettingsOpen = false
+				}
+			})
 
-				ui.Box(c).FillWidth().Padding(2, 12, 8, 12).Children(func() {
-					searchInput(c, p, &a.SettingsSearch, a.tr("Search settings…", "搜索设置项…"))
-				})
+			ui.Box(c).FillWidth().Padding(2, 12, 8, 12).Children(func() {
+				searchInput(c, p, &a.SettingsSearch, a.tr("Search settings…", "搜索设置项…"))
+			})
 
-				q := strings.ToLower(strings.TrimSpace(a.SettingsSearch))
-				ui.Scroll(c).Grow(1).FillWidth().MinHeight(0).Padding(4, 10).Children(func() {
-					ui.Column(c).FillWidth().Gap(2).Children(func() {
-						for _, sec := range settingsSections {
-							item := sec
-							navLbl := a.settingsNavLabel(item)
-							if q != "" && !strings.Contains(strings.ToLower(item.Label), q) && !strings.Contains(strings.ToLower(navLbl), q) && !strings.Contains(item.Keywords, q) {
-								continue
-							}
-							isAct := a.SettingsSection == item.ID
-							bg := ui.Transparent
-							fg := p.MutedForeground
-							weight := 400
-							border := ui.Transparent
-							if isAct {
-								bg = p.SidebarAccent
-								fg = p.Foreground
-								weight = 600
-								if !p.Dark {
-									border = p.Border
-								}
-							}
-							r := ui.Row(c).FillWidth().Height(32).Padding(0, 10).Radius(7).
-								Background(bg).Border(1, border).AlignItems(ui.Center).Gap(9).Cursor(ui.CursorPointer)
-							if r.Hovered() && !isAct {
-								r.Background(p.Muted)
-							}
-							r.Children(func() {
-								ui.Icon(c, item.Icon).Size(14, 14).TextColor(fg)
-								ui.Text(c, navLbl).FontSize(12.5).FontWeight(weight).TextColor(fg).SingleLine()
-							})
-							if r.Clicked() {
-								a.SettingsSection = item.ID
+			q := strings.ToLower(strings.TrimSpace(a.SettingsSearch))
+			ui.Scroll(c).Grow(1).FillWidth().MinHeight(0).Padding(4, 10).Children(func() {
+				ui.Column(c).FillWidth().Gap(2).Children(func() {
+					for _, sec := range settingsSections {
+						item := sec
+						navLbl := a.settingsNavLabel(item)
+						if q != "" && !strings.Contains(strings.ToLower(item.Label), q) && !strings.Contains(strings.ToLower(navLbl), q) && !strings.Contains(item.Keywords, q) {
+							continue
+						}
+						isAct := a.SettingsSection == item.ID
+						bg := ui.Transparent
+						fg := p.MutedForeground
+						weight := 400
+						border := ui.Transparent
+						if isAct {
+							bg = p.SidebarAccent
+							fg = p.Foreground
+							weight = 600
+							if !p.Dark {
+								border = p.Border
 							}
 						}
-					})
+						r := ui.Row(c).FillWidth().Height(32).Padding(0, 10).Radius(7).
+							Background(bg).Border(1, border).AlignItems(ui.Center).Gap(9).Cursor(ui.CursorPointer)
+						if r.Hovered() && !isAct {
+							r.Background(p.Muted)
+						}
+						r.Children(func() {
+							ui.Icon(c, item.Icon).Size(14, 14).TextColor(fg)
+							ui.Text(c, navLbl).FontSize(12.5).FontWeight(weight).TextColor(fg).SingleLine()
+						})
+						if r.Clicked() {
+							a.SettingsSection = item.ID
+						}
+					}
 				})
-
-				ui.Row(c).FillWidth().Height(36).Padding(0, 14).
-					BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
-					Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, fmt.Sprintf("Kodo %s · Pure Go GPU", update.DisplayVersion(update.Version))).Font(monoFont).FontSize(10).TextColor(p.Faint)
-						ui.Text(c, "Esc").Font(monoFont).FontSize(10).TextColor(p.Faint)
-					})
 			})
+
+			ui.Row(c).FillWidth().Height(36).Padding(0, 14).
+				BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
+				Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, fmt.Sprintf("Kodo %s · Pure Go GPU", update.DisplayVersion(update.Version))).Font(monoFont).FontSize(10).TextColor(p.Faint)
+				ui.Text(c, "Esc").Font(monoFont).FontSize(10).TextColor(p.Faint)
+			})
+		})
 
 		// 2. Right Scrollable Content Column
 		activeTitle := a.tr("General", "通用设置")
@@ -135,15 +135,15 @@ func (a *App) renderSettingsCenter(c *ui.Context, p Palette) {
 			ui.Row(c).FillWidth().Height(44).Padding(0, rightPad, 0, 28).Background(p.Background).
 				BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).DragWindow().Children(func() {
-					ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
-						ui.Text(c, a.tr("Settings", "设置")).FontSize(12.5).TextColor(p.Faint)
-						ui.Text(c, "/").FontSize(12).TextColor(p.BorderStrong)
-						ui.Text(c, activeTitle).FontSize(13.5).FontWeight(600).TextColor(p.Foreground)
-					})
-					if iconBtn(c, p, IconX, 14, false, "Close settings (Esc)").Clicked() {
-						a.SettingsOpen = false
-					}
+				ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
+					ui.Text(c, a.tr("Settings", "设置")).FontSize(12.5).TextColor(p.Faint)
+					ui.Text(c, "/").FontSize(12).TextColor(p.BorderStrong)
+					ui.Text(c, activeTitle).FontSize(13.5).FontWeight(600).TextColor(p.Foreground)
 				})
+				if iconBtn(c, p, IconX, 14, false, "Close settings (Esc)").Clicked() {
+					a.SettingsOpen = false
+				}
+			})
 
 			maxW := float32(720)
 			if a.SettingsSection == "providers" {
@@ -226,30 +226,30 @@ func (a *App) renderSettingsGeneral(c *ui.Context, p Palette) {
 			ui.Row(c).FillWidth().Padding(16, 18).
 				BorderWidth(0, 0, 1, 0).BorderColor(divCol).
 				Gap(7).Wrap().Children(func() {
-					if len(cfg.SafeCommandAllowlist) == 0 {
-						ui.Text(c, "No command prefixes allowlisted yet.").FontSize(12).TextColor(p.Faint)
-					}
-					for idx, pref := range cfg.SafeCommandAllowlist {
-						pi := idx
-						chip := ui.Row(c).Height(28).Padding(0, 7, 0, 10).Radius(7).
-							Background(p.Canvas).Border(1, p.Border).
-							AlignItems(ui.Center).Gap(5)
-						chip.Children(func() {
-							ui.Text(c, pref).Font(monoFont).FontSize(11.5).TextColor(p.ForegroundSoft).SingleLine()
-							rm := ui.Box(c).Size(17, 17).Radius(4).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer)
-							if rm.Hovered() {
-								rm.Background(p.Muted)
-							}
-							rm.Children(func() {
-								ui.Icon(c, IconX).Size(9.5, 9.5).TextColor(p.MutedForeground)
-							})
-							if rm.Clicked() {
-								cfg.SafeCommandAllowlist = slices.Delete(cfg.SafeCommandAllowlist, pi, pi+1)
-								a.Engine.SaveConfig()
-							}
+				if len(cfg.SafeCommandAllowlist) == 0 {
+					ui.Text(c, "No command prefixes allowlisted yet.").FontSize(12).TextColor(p.Faint)
+				}
+				for idx, pref := range cfg.SafeCommandAllowlist {
+					pi := idx
+					chip := ui.Row(c).Height(28).Padding(0, 7, 0, 10).Radius(7).
+						Background(p.Canvas).Border(1, p.Border).
+						AlignItems(ui.Center).Gap(5)
+					chip.Children(func() {
+						ui.Text(c, pref).Font(monoFont).FontSize(11.5).TextColor(p.ForegroundSoft).SingleLine()
+						rm := ui.Box(c).Size(17, 17).Radius(4).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer)
+						if rm.Hovered() {
+							rm.Background(p.Muted)
+						}
+						rm.Children(func() {
+							ui.Icon(c, IconX).Size(9.5, 9.5).TextColor(p.MutedForeground)
 						})
-					}
-				})
+						if rm.Clicked() {
+							cfg.SafeCommandAllowlist = slices.Delete(cfg.SafeCommandAllowlist, pi, pi+1)
+							a.Engine.SaveConfig()
+						}
+					})
+				}
+			})
 
 			ui.Row(c).FillWidth().Padding(12, 18).AlignItems(ui.Center).Gap(10).Children(func() {
 				var in ui.Element
@@ -668,25 +668,25 @@ func (a *App) renderSettingsProviders(c *ui.Context, p Palette) {
 			softCard(ui.Column(c).FillWidth().Clip()).Children(func() {
 				ui.Row(c).FillWidth().Padding(12, 18).BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Column(c).Gap(2).Children(func() {
-							ui.Textf(c, a.tr("API Models (%d)", "接口模型列表 (%d)"), len(prov.Models)).FontSize(13).FontWeight(600).TextColor(p.Foreground)
-							ui.Text(c, a.tr("Synced directly from GET /models — displays exact models served by the endpoint.", "直接从 GET /models 接口拉取，接口返回什么就原样展示什么。")).
-								FontSize(11).TextColor(p.MutedForeground)
-						})
-						if secondaryBtn(c, p, a.tr("↻ Sync /models", "↻ 同步 /models")).Clicked() {
-							pid := prov.ID
-							a.ProviderTestStatus = "Syncing live /models…"
-							a.Engine.SyncProviderModels(pid, func(count int, err error) {
-								a.DispatchUI(func() {
-									if err != nil {
-										a.ProviderTestStatus = "Sync failed: " + err.Error()
-									} else {
-										a.ProviderTestStatus = fmt.Sprintf("Synced %d models from endpoint", count)
-									}
-								})
-							})
-						}
+					ui.Column(c).Gap(2).Children(func() {
+						ui.Textf(c, a.tr("API Models (%d)", "接口模型列表 (%d)"), len(prov.Models)).FontSize(13).FontWeight(600).TextColor(p.Foreground)
+						ui.Text(c, a.tr("Synced directly from GET /models — displays exact models served by the endpoint.", "直接从 GET /models 接口拉取，接口返回什么就原样展示什么。")).
+							FontSize(11).TextColor(p.MutedForeground)
 					})
+					if secondaryBtn(c, p, a.tr("↻ Sync /models", "↻ 同步 /models")).Clicked() {
+						pid := prov.ID
+						a.ProviderTestStatus = "Syncing live /models…"
+						a.Engine.SyncProviderModels(pid, func(count int, err error) {
+							a.DispatchUI(func() {
+								if err != nil {
+									a.ProviderTestStatus = "Sync failed: " + err.Error()
+								} else {
+									a.ProviderTestStatus = fmt.Sprintf("Synced %d models from endpoint", count)
+								}
+							})
+						})
+					}
+				})
 
 				if len(prov.Models) == 0 {
 					ui.Text(c, "No models loaded yet. Configure API Key above and click '↻ Sync /models' to fetch available models.").
@@ -705,70 +705,70 @@ func (a *App) renderSettingsProviders(c *ui.Context, p Palette) {
 					ui.Row(c).FillWidth().Padding(10, 18).
 						BorderWidth(0, 0, bw, 0).BorderColor(p.Border).
 						Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(12).Children(func() {
-							ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-								ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
-									ui.Text(c, m.Name).FontSize(12.5).FontWeight(500).TextColor(p.Foreground)
-									if m.ID != m.Name {
-										ui.Text(c, m.ID).Font(monoFont).FontSize(10.5).TextColor(p.Faint)
-									}
-								})
-								var metaParts []string
-								if m.ContextWindow > 0 {
-									metaParts = append(metaParts, fmt.Sprintf("%s context", formatContextCount(m.ContextWindow)))
-								}
-								if m.MaxOutputTokens > 0 {
-									metaParts = append(metaParts, fmt.Sprintf("%s max output", formatContextCount(m.MaxOutputTokens)))
-								}
-								if len(m.ReasoningEfforts) > 0 {
-									metaParts = append(metaParts, "thinking: "+strings.Join(m.ReasoningEfforts, "/"))
-								}
-								if len(metaParts) > 0 {
-									ui.Text(c, strings.Join(metaParts, " · ")).Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground)
+						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+							ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
+								ui.Text(c, m.Name).FontSize(12.5).FontWeight(500).TextColor(p.Foreground)
+								if m.ID != m.Name {
+									ui.Text(c, m.ID).Font(monoFont).FontSize(10.5).TextColor(p.Faint)
 								}
 							})
-							ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(8).Children(func() {
-								mKind := m.EffectiveKind()
-								if mKind == "image" {
-									ui.Row(c).Padding(1.5, 6).Radius(4).Background(p.Canvas).Border(1, p.Border).AlignItems(ui.Center).Gap(4).Children(func() {
-										ui.Icon(c, IconCamera).Size(10.5, 10.5).TextColor(p.Ember)
-										ui.Text(c, "IMAGE").Font(monoFont).FontSize(9).TextColor(p.MutedForeground)
-									})
-								} else if mKind == "video" {
-									ui.Row(c).Padding(1.5, 6).Radius(4).Background(p.Canvas).Border(1, p.Border).AlignItems(ui.Center).Gap(4).Children(func() {
-										ui.Icon(c, IconVideo).Size(10.5, 10.5).TextColor(p.Ember)
-										ui.Text(c, "VIDEO").Font(monoFont).FontSize(9).TextColor(p.MutedForeground)
-									})
-								} else {
-									if m.SupportsTools {
-										ui.Icon(c, IconCode).Size(12, 12).TextColor(p.Faint)
-									}
-									if m.SupportsVision {
-										ui.Icon(c, IconEye).Size(12, 12).TextColor(p.Faint)
-									}
-									if m.SupportsReasoning {
-										ui.Icon(c, IconLightbulb).Size(12, 12).TextColor(p.Faint)
-									}
-								}
-								if compactSwitch(c, p, &enabled) {
-									if len(prov.EnabledModels) == 0 {
-										for _, allM := range prov.Models {
-											if allM.ID != mid {
-												prov.EnabledModels = append(prov.EnabledModels, allM.ID)
-											}
-										}
-									} else if enabled {
-										if !slices.Contains(prov.EnabledModels, mid) {
-											prov.EnabledModels = append(prov.EnabledModels, mid)
-										}
-									} else {
-										if idx := slices.Index(prov.EnabledModels, mid); idx >= 0 {
-											prov.EnabledModels = slices.Delete(prov.EnabledModels, idx, idx+1)
-										}
-									}
-									a.Engine.SaveConfig()
-								}
-							})
+							var metaParts []string
+							if m.ContextWindow > 0 {
+								metaParts = append(metaParts, fmt.Sprintf("%s context", formatContextCount(m.ContextWindow)))
+							}
+							if m.MaxOutputTokens > 0 {
+								metaParts = append(metaParts, fmt.Sprintf("%s max output", formatContextCount(m.MaxOutputTokens)))
+							}
+							if len(m.ReasoningEfforts) > 0 {
+								metaParts = append(metaParts, "thinking: "+strings.Join(m.ReasoningEfforts, "/"))
+							}
+							if len(metaParts) > 0 {
+								ui.Text(c, strings.Join(metaParts, " · ")).Font(monoFont).FontSize(10.5).TextColor(p.MutedForeground)
+							}
 						})
+						ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(8).Children(func() {
+							mKind := m.EffectiveKind()
+							if mKind == "image" {
+								ui.Row(c).Padding(1.5, 6).Radius(4).Background(p.Canvas).Border(1, p.Border).AlignItems(ui.Center).Gap(4).Children(func() {
+									ui.Icon(c, IconCamera).Size(10.5, 10.5).TextColor(p.Ember)
+									ui.Text(c, "IMAGE").Font(monoFont).FontSize(9).TextColor(p.MutedForeground)
+								})
+							} else if mKind == "video" {
+								ui.Row(c).Padding(1.5, 6).Radius(4).Background(p.Canvas).Border(1, p.Border).AlignItems(ui.Center).Gap(4).Children(func() {
+									ui.Icon(c, IconVideo).Size(10.5, 10.5).TextColor(p.Ember)
+									ui.Text(c, "VIDEO").Font(monoFont).FontSize(9).TextColor(p.MutedForeground)
+								})
+							} else {
+								if m.SupportsTools {
+									ui.Icon(c, IconCode).Size(12, 12).TextColor(p.Faint)
+								}
+								if m.SupportsVision {
+									ui.Icon(c, IconEye).Size(12, 12).TextColor(p.Faint)
+								}
+								if m.SupportsReasoning {
+									ui.Icon(c, IconLightbulb).Size(12, 12).TextColor(p.Faint)
+								}
+							}
+							if compactSwitch(c, p, &enabled) {
+								if len(prov.EnabledModels) == 0 {
+									for _, allM := range prov.Models {
+										if allM.ID != mid {
+											prov.EnabledModels = append(prov.EnabledModels, allM.ID)
+										}
+									}
+								} else if enabled {
+									if !slices.Contains(prov.EnabledModels, mid) {
+										prov.EnabledModels = append(prov.EnabledModels, mid)
+									}
+								} else {
+									if idx := slices.Index(prov.EnabledModels, mid); idx >= 0 {
+										prov.EnabledModels = slices.Delete(prov.EnabledModels, idx, idx+1)
+									}
+								}
+								a.Engine.SaveConfig()
+							}
+						})
+					})
 				}
 			})
 		})
@@ -1099,22 +1099,22 @@ func (a *App) renderSettingsProjects(c *ui.Context, p Palette) {
 				hostCfg := h
 				ui.Row(c).FillWidth().Padding(8, 10).Radius(8).Background(p.Canvas).Border(1, p.Border).
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-						ui.Column(c).Gap(1).Children(func() {
-							ui.Text(c, firstStr(hostCfg.Label, hostCfg.Host)).FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
-							ui.Text(c, hostCfg.Host+":"+hostCfg.RemoteDir).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
-						})
-						ui.Row(c).Gap(6).Children(func() {
-							if secondaryBtn(c, p, "Connect").Clicked() {
-								nt := a.Engine.NewSSHThread(hostCfg.Label, hostCfg.Host, hostCfg.RemoteDir)
-								a.NavigateToThread(nt.ID)
-								a.SettingsOpen = false
-							}
-							if ghostBtn(c, p, "Remove").Clicked() {
-								cfg.SSHHosts = slices.Delete(cfg.SSHHosts, hi, hi+1)
-								a.Engine.SaveConfig()
-							}
-						})
+					ui.Column(c).Gap(1).Children(func() {
+						ui.Text(c, firstStr(hostCfg.Label, hostCfg.Host)).FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
+						ui.Text(c, hostCfg.Host+":"+hostCfg.RemoteDir).Font(monoFont).FontSize(11).TextColor(p.MutedForeground)
 					})
+					ui.Row(c).Gap(6).Children(func() {
+						if secondaryBtn(c, p, "Connect").Clicked() {
+							nt := a.Engine.NewSSHThread(hostCfg.Label, hostCfg.Host, hostCfg.RemoteDir)
+							a.NavigateToThread(nt.ID)
+							a.SettingsOpen = false
+						}
+						if ghostBtn(c, p, "Remove").Clicked() {
+							cfg.SSHHosts = slices.Delete(cfg.SSHHosts, hi, hi+1)
+							a.Engine.SaveConfig()
+						}
+					})
+				})
 			}
 
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
@@ -1168,33 +1168,33 @@ func (a *App) renderSettingsMCP(c *ui.Context, p Palette) {
 		}
 		ui.Row(c).FillWidth().Padding(12, 16).Radius(10).Background(bgCol).Border(1, borderCol).
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(12).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-					if trusted {
-						ui.Text(c, a.tr("Workspace .mcp.json Trusted", "当前工作区 .mcp.json 已授信")).FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
-						ui.Textf(c, a.tr("%d project MCP server(s) allowed in %s", "%s 中已允许运行 %d 个项目级 MCP 服务"), len(wsMCP), ws).
-							Font(monoFont).FontSize(11).TextColor(p.MutedForeground).Wrap()
-					} else {
-						ui.Text(c, a.tr("Untrusted Workspace .mcp.json Blocked", "已拦截未授信工作区的 .mcp.json 自动执行")).FontSize(12.5).FontWeight(600).TextColor(p.Question)
-						ui.Textf(c, a.tr("Review server commands below before trusting %s.", "请先核对下方命令安全性，确认无误后再信任工作区 %s。"), ws).
-							FontSize(11.5).TextColor(p.MutedForeground).Wrap()
-					}
-				})
+			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 				if trusted {
-					if ghostBtn(c, p, a.tr("Revoke Trust", "撤销信任")).Clicked() {
-						a.Engine.Config.UntrustWorkspace(ws)
-						a.Engine.SaveConfig()
-						go a.Engine.ReconnectMCP(context.Background())
-						c.Toast(a.tr("Workspace .mcp.json trust revoked", "已撤销当前工作区 .mcp.json 信任"))
-					}
+					ui.Text(c, a.tr("Workspace .mcp.json Trusted", "当前工作区 .mcp.json 已授信")).FontSize(12.5).FontWeight(600).TextColor(p.Foreground)
+					ui.Textf(c, a.tr("%d project MCP server(s) allowed in %s", "%s 中已允许运行 %d 个项目级 MCP 服务"), len(wsMCP), ws).
+						Font(monoFont).FontSize(11).TextColor(p.MutedForeground).Wrap()
 				} else {
-					if primaryBtn(c, p, a.tr("Trust Workspace & Connect", "信任工作区并连接")).Clicked() {
-						a.Engine.Config.TrustWorkspace(ws)
-						a.Engine.SaveConfig()
-						go a.Engine.ReconnectMCP(context.Background())
-						c.Toast(a.tr("Trusted workspace .mcp.json", "已信任并连接工作区 .mcp.json"))
-					}
+					ui.Text(c, a.tr("Untrusted Workspace .mcp.json Blocked", "已拦截未授信工作区的 .mcp.json 自动执行")).FontSize(12.5).FontWeight(600).TextColor(p.Question)
+					ui.Textf(c, a.tr("Review server commands below before trusting %s.", "请先核对下方命令安全性，确认无误后再信任工作区 %s。"), ws).
+						FontSize(11.5).TextColor(p.MutedForeground).Wrap()
 				}
 			})
+			if trusted {
+				if ghostBtn(c, p, a.tr("Revoke Trust", "撤销信任")).Clicked() {
+					a.Engine.Config.UntrustWorkspace(ws)
+					a.Engine.SaveConfig()
+					go a.Engine.ReconnectMCP(context.Background())
+					c.Toast(a.tr("Workspace .mcp.json trust revoked", "已撤销当前工作区 .mcp.json 信任"))
+				}
+			} else {
+				if primaryBtn(c, p, a.tr("Trust Workspace & Connect", "信任工作区并连接")).Clicked() {
+					a.Engine.Config.TrustWorkspace(ws)
+					a.Engine.SaveConfig()
+					go a.Engine.ReconnectMCP(context.Background())
+					c.Toast(a.tr("Trusted workspace .mcp.json", "已信任并连接工作区 .mcp.json"))
+				}
+			}
+		})
 	}
 
 	if a.MCPSubTab == "presets" {
@@ -1308,32 +1308,32 @@ func (a *App) renderSettingsMCP(c *ui.Context, p Palette) {
 				}
 				ui.Column(c).FillWidth().Padding(12, 18, 14, 18).Background(p.Canvas).
 					BorderWidth(0, 0, bw, 0).BorderColor(p.Border).Gap(8).Children(func() {
-						ui.Row(c).FillWidth().Gap(8).Children(func() {
-							ui.Box(c).Width(140).Children(func() {
-								styledInput(c, p, &a.EditMCPCmd, "Command (npx / uvx)")
-							})
-							ui.Box(c).Grow(1).MinWidth(0).Children(func() {
-								styledInput(c, p, &a.EditMCPArgs, "Arguments (space-separated)…")
-							})
+					ui.Row(c).FillWidth().Gap(8).Children(func() {
+						ui.Box(c).Width(140).Children(func() {
+							styledInput(c, p, &a.EditMCPCmd, "Command (npx / uvx)")
 						})
-						styledInput(c, p, &a.EditMCPEnv, "Environment variables: KEY=VALUE, GITHUB_PERSONAL_ACCESS_TOKEN=<token>")
-						ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
-							if ghostBtn(c, p, "Cancel").Clicked() {
-								a.EditingMCPName = ""
-							}
-							if primaryBtn(c, p, "Save & Reconnect").Clicked() && strings.TrimSpace(a.EditMCPCmd) != "" {
-								_ = mcp.SaveGlobalServer(srv.Name, mcp.ServerConfig{
-									Command:  strings.TrimSpace(a.EditMCPCmd),
-									Args:     strings.Fields(a.EditMCPArgs),
-									Env:      mcp.ParseEnvPairs(a.EditMCPEnv),
-									Disabled: srv.Disabled,
-								})
-								a.EditingMCPName = ""
-								go a.Engine.ReconnectMCP(context.Background())
-								c.Toast("Updated MCP server: " + srv.Name)
-							}
+						ui.Box(c).Grow(1).MinWidth(0).Children(func() {
+							styledInput(c, p, &a.EditMCPArgs, "Arguments (space-separated)…")
 						})
 					})
+					styledInput(c, p, &a.EditMCPEnv, "Environment variables: KEY=VALUE, GITHUB_PERSONAL_ACCESS_TOKEN=<token>")
+					ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
+						if ghostBtn(c, p, "Cancel").Clicked() {
+							a.EditingMCPName = ""
+						}
+						if primaryBtn(c, p, "Save & Reconnect").Clicked() && strings.TrimSpace(a.EditMCPCmd) != "" {
+							_ = mcp.SaveGlobalServer(srv.Name, mcp.ServerConfig{
+								Command:  strings.TrimSpace(a.EditMCPCmd),
+								Args:     strings.Fields(a.EditMCPArgs),
+								Env:      mcp.ParseEnvPairs(a.EditMCPEnv),
+								Disabled: srv.Disabled,
+							})
+							a.EditingMCPName = ""
+							go a.Engine.ReconnectMCP(context.Background())
+							c.Toast("Updated MCP server: " + srv.Name)
+						}
+					})
+				})
 			}
 		}
 	})
@@ -1464,10 +1464,10 @@ func (a *App) renderSettingsSkills(c *ui.Context, p Palette) {
 		ui.Row(c).FillWidth().Height(38).Padding(0, 16).
 			BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 			AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Icon(c, IconSearch).Size(13, 13).TextColor(p.Faint)
-				ui.TextInputBase(c, &a.SkillSearchQuery).Grow(1).MinWidth(0).FontSize(12.5).TextColor(p.Foreground).
-					Placeholder("Filter skills by name or description…").PlaceholderColor(p.Faint)
-			})
+			ui.Icon(c, IconSearch).Size(13, 13).TextColor(p.Faint)
+			ui.TextInputBase(c, &a.SkillSearchQuery).Grow(1).MinWidth(0).FontSize(12.5).TextColor(p.Foreground).
+				Placeholder("Filter skills by name or description…").PlaceholderColor(p.Faint)
+		})
 
 		for idx, sk := range filteredSkills {
 			skillItem := sk
@@ -1478,48 +1478,48 @@ func (a *App) renderSettingsSkills(c *ui.Context, p Palette) {
 			}
 			ui.Column(c).FillWidth().Padding(10, 16).
 				BorderWidth(0, 0, bw, 0).BorderColor(p.Border).Gap(8).Children(func() {
-					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(12).Children(func() {
-						hdr := ui.Column(c).Grow(1).MinWidth(0).Gap(3).Cursor(ui.CursorPointer)
-						hdr.Children(func() {
-							ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
-								ui.Text(c, skillItem.Name).Font(monoFont).FontSize(12).FontWeight(600).TextColor(p.Foreground)
-								ui.Box(c).Padding(1, 6).Radius(4).Background(p.Muted).Children(func() {
-									ui.Text(c, skillItem.Source).Font(monoFont).FontSize(9.5).TextColor(p.MutedForeground).SingleLine()
-								})
+				ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(12).Children(func() {
+					hdr := ui.Column(c).Grow(1).MinWidth(0).Gap(3).Cursor(ui.CursorPointer)
+					hdr.Children(func() {
+						ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
+							ui.Text(c, skillItem.Name).Font(monoFont).FontSize(12).FontWeight(600).TextColor(p.Foreground)
+							ui.Box(c).Padding(1, 6).Radius(4).Background(p.Muted).Children(func() {
+								ui.Text(c, skillItem.Source).Font(monoFont).FontSize(9.5).TextColor(p.MutedForeground).SingleLine()
 							})
-							if skillItem.Description != "" {
-								ui.Text(c, skillItem.Description).FontSize(11.5).TextColor(p.MutedForeground).Wrap()
-							}
 						})
-						if hdr.Clicked() {
-							if isExp {
-								a.ExpandedSkillPath = ""
-							} else {
-								a.ExpandedSkillPath = skillItem.Path
-							}
-						}
-						en := skillItem.Enabled
-						if compactSwitch(c, p, &en) {
-							if !en {
-								cfg.SkillSources.DisabledSkills = append(cfg.SkillSources.DisabledSkills, skillItem.Name)
-							} else {
-								if sIdx := slices.Index(cfg.SkillSources.DisabledSkills, skillItem.Name); sIdx >= 0 {
-									cfg.SkillSources.DisabledSkills = slices.Delete(cfg.SkillSources.DisabledSkills, sIdx, sIdx+1)
-								}
-							}
-							a.Engine.SaveConfig()
+						if skillItem.Description != "" {
+							ui.Text(c, skillItem.Description).FontSize(11.5).TextColor(p.MutedForeground).Wrap()
 						}
 					})
-					if isExp {
-						body := skills.ReadBody(skillItem.Path)
-						if len(body) > 1800 {
-							body = body[:1800] + "\n… [truncated]"
+					if hdr.Clicked() {
+						if isExp {
+							a.ExpandedSkillPath = ""
+						} else {
+							a.ExpandedSkillPath = skillItem.Path
 						}
-						ui.Box(c).FillWidth().Padding(10, 12).Radius(8).Background(p.Canvas).Children(func() {
-							ui.Text(c, body).Font(monoFont).FontSize(10.5).TextColor(p.ForegroundSoft).Wrap().Selectable()
-						})
+					}
+					en := skillItem.Enabled
+					if compactSwitch(c, p, &en) {
+						if !en {
+							cfg.SkillSources.DisabledSkills = append(cfg.SkillSources.DisabledSkills, skillItem.Name)
+						} else {
+							if sIdx := slices.Index(cfg.SkillSources.DisabledSkills, skillItem.Name); sIdx >= 0 {
+								cfg.SkillSources.DisabledSkills = slices.Delete(cfg.SkillSources.DisabledSkills, sIdx, sIdx+1)
+							}
+						}
+						a.Engine.SaveConfig()
 					}
 				})
+				if isExp {
+					body := skills.ReadBody(skillItem.Path)
+					if len(body) > 1800 {
+						body = body[:1800] + "\n… [truncated]"
+					}
+					ui.Box(c).FillWidth().Padding(10, 12).Radius(8).Background(p.Canvas).Children(func() {
+						ui.Text(c, body).Font(monoFont).FontSize(10.5).TextColor(p.ForegroundSoft).Wrap().Selectable()
+					})
+				}
+			})
 		}
 	})
 }
@@ -1555,14 +1555,14 @@ func (a *App) renderSettingsMemory(c *ui.Context, p Palette) {
 				mem := e
 				ui.Row(c).FillWidth().Padding(8, 10).Radius(8).Background(p.Canvas).Border(1, p.Border).
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).Children(func() {
-						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							ui.Text(c, mem.Scope).Font(monoFont).FontSize(10).TextColor(p.Ember)
-							ui.Text(c, mem.Content).FontSize(12).TextColor(p.Foreground)
-						})
-						if ghostBtn(c, p, "Delete").Clicked() {
-							a.Engine.Memory.Delete(mem.ID)
-						}
+					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+						ui.Text(c, mem.Scope).Font(monoFont).FontSize(10).TextColor(p.Ember)
+						ui.Text(c, mem.Content).FontSize(12).TextColor(p.Foreground)
 					})
+					if ghostBtn(c, p, "Delete").Clicked() {
+						a.Engine.Memory.Delete(mem.ID)
+					}
+				})
 			}
 		})
 	})
@@ -1658,9 +1658,9 @@ func (a *App) renderSettingsUsage(c *ui.Context, p Palette) {
 			}
 			ui.Row(c).FillWidth().Padding(8, 16).BorderWidth(0, 0, bw, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(12).Children(func() {
-					ui.Text(c, sc.desc).FontSize(12.5).FontWeight(500).TextColor(p.Foreground)
-					kbdBadge(c, p, sc.keys)
-				})
+				ui.Text(c, sc.desc).FontSize(12.5).FontWeight(500).TextColor(p.Foreground)
+				kbdBadge(c, p, sc.keys)
+			})
 		}
 	})
 }

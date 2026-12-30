@@ -326,21 +326,21 @@ func popoverSearchHeader(c *ui.Context, p Palette, query *string, placeholder st
 	row := ui.Row(c).FillWidth().Height(35).Padding(0, 11).
 		BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 		AlignItems(ui.Center).Gap(8).Cursor(ui.CursorText).Children(func() {
-			ui.Icon(c, IconSearch).Size(13, 13).TextColor(p.Faint)
-			input = ui.TextInputBase(c, query).Grow(1).MinWidth(0).FontSize(12.5).TextColor(p.Foreground).
-				Placeholder(placeholder).PlaceholderColor(p.Faint).AutoFocus()
-			if onKey != nil {
-				input.OnTextKey(onKey)
+		ui.Icon(c, IconSearch).Size(13, 13).TextColor(p.Faint)
+		input = ui.TextInputBase(c, query).Grow(1).MinWidth(0).FontSize(12.5).TextColor(p.Foreground).
+			Placeholder(placeholder).PlaceholderColor(p.Faint).AutoFocus()
+		if onKey != nil {
+			input.OnTextKey(onKey)
+		}
+		if *query != "" {
+			clr := ui.Box(c).Size(18, 18).Radius(4).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Children(func() {
+				ui.Icon(c, IconX).Size(10.5, 10.5).TextColor(p.Faint)
+			})
+			if clr.Clicked() {
+				*query = ""
 			}
-			if *query != "" {
-				clr := ui.Box(c).Size(18, 18).Radius(4).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).Children(func() {
-					ui.Icon(c, IconX).Size(10.5, 10.5).TextColor(p.Faint)
-				})
-				if clr.Clicked() {
-					*query = ""
-				}
-			}
-		})
+		}
+	})
 	if row.Clicked() {
 		input.Focus()
 	}
@@ -425,8 +425,8 @@ func compactSwitch(c *ui.Context, p Palette, val *bool) bool {
 func kbdBadge(c *ui.Context, p Palette, keys string) {
 	ui.Box(c).Height(20).MinWidth(20).Padding(0, 5.5).Radius(5).Shrink(0).
 		Background(p.Canvas).Border(1, p.Border).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Text(c, keys).Font(monoFont).FontSize(10).FontWeight(500).TextColor(p.MutedForeground).SingleLine()
-		})
+		ui.Text(c, keys).Font(monoFont).FontSize(10).FontWeight(500).TextColor(p.MutedForeground).SingleLine()
+	})
 }
 
 // circularGauge paints a crisp vector progress ring for the Composer's Context & KV Prefix Cache gauge.
@@ -519,16 +519,16 @@ func settingsRow(c *ui.Context, p Palette, label, desc string, isLast bool, cont
 	ui.Row(c).FillWidth().Padding(14, 18).
 		BorderWidth(0, 0, bw, 0).BorderColor(divCol).
 		Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(18).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2.5).Children(func() {
-				ui.Text(c, label).FontSize(13).FontWeight(500).TextColor(p.Foreground)
-				if desc != "" {
-					ui.Text(c, desc).FontSize(11.5).TextColor(p.MutedForeground).Wrap()
-				}
-			})
-			if control != nil {
-				ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(8).Children(control)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2.5).Children(func() {
+			ui.Text(c, label).FontSize(13).FontWeight(500).TextColor(p.Foreground)
+			if desc != "" {
+				ui.Text(c, desc).FontSize(11.5).TextColor(p.MutedForeground).Wrap()
 			}
 		})
+		if control != nil {
+			ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(8).Children(control)
+		}
+	})
 }
 
 // modalShell wraps confirmation/trace dialogs in a clean, subtly dimmed dialog surface.

@@ -251,34 +251,34 @@ func (a *App) renderCommandPalette(c *ui.Context, p Palette) {
 			ui.Row(c).FillWidth().Height(44).Padding(0, 14).
 				BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 				AlignItems(ui.Center).Gap(10).Children(func() {
-					ui.Icon(c, IconSearch).Size(14.5, 14.5).TextColor(p.MutedForeground)
-					in := ui.TextInputBase(c, &a.CmdQuery).Grow(1).MinWidth(0).
-						FontSize(13.5).TextColor(p.Foreground).
-						Placeholder(a.tr("Search actions, models, sessions, files, or settings…", "搜索快捷操作、模型、会话、文件或设置…")).
-						PlaceholderColor(p.Faint).AutoFocus()
-					in.OnTextKey(func(k ui.TextKey) bool {
-						if len(items) == 0 {
-							return false
-						}
-						switch k.Key {
-						case ui.KeyDown:
-							a.CmdSelected = (a.CmdSelected + 1) % len(items)
-							return true
-						case ui.KeyUp:
-							a.CmdSelected = (a.CmdSelected - 1 + len(items)) % len(items)
-							return true
-						case ui.KeyEnter:
-							act := items[a.CmdSelected].Action
-							a.CmdOpen = false
-							a.CmdQuery = ""
-							if act != nil {
-								act()
-							}
-							return true
-						}
+				ui.Icon(c, IconSearch).Size(14.5, 14.5).TextColor(p.MutedForeground)
+				in := ui.TextInputBase(c, &a.CmdQuery).Grow(1).MinWidth(0).
+					FontSize(13.5).TextColor(p.Foreground).
+					Placeholder(a.tr("Search actions, models, sessions, files, or settings…", "搜索快捷操作、模型、会话、文件或设置…")).
+					PlaceholderColor(p.Faint).AutoFocus()
+				in.OnTextKey(func(k ui.TextKey) bool {
+					if len(items) == 0 {
 						return false
-					})
+					}
+					switch k.Key {
+					case ui.KeyDown:
+						a.CmdSelected = (a.CmdSelected + 1) % len(items)
+						return true
+					case ui.KeyUp:
+						a.CmdSelected = (a.CmdSelected - 1 + len(items)) % len(items)
+						return true
+					case ui.KeyEnter:
+						act := items[a.CmdSelected].Action
+						a.CmdOpen = false
+						a.CmdQuery = ""
+						if act != nil {
+							act()
+						}
+						return true
+					}
+					return false
 				})
+			})
 
 			// Grouped results list (422px height frames all 11 QUICK ACTIONS with crisp bottom padding and zero orphaned MODELS header!)
 			kbMoved := a.CmdSelected != a.CmdLastSel
@@ -338,9 +338,9 @@ func (a *App) renderCommandPalette(c *ui.Context, p Palette) {
 			ui.Row(c).FillWidth().Height(28).Padding(0, 14).Background(p.Canvas).
 				BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "↑↓ navigate · ↵ select · esc close").Font(monoFont).FontSize(10.5).TextColor(p.Faint)
+				ui.Text(c, "↑↓ navigate · ↵ select · esc close").Font(monoFont).FontSize(10.5).TextColor(p.Faint)
 				ui.Textf(c, "%d results", len(items)).Font(monoFont).FontFeatures("tnum").FontSize(10.5).TextColor(p.Faint)
-				})
+			})
 		})
 	})
 }
@@ -414,12 +414,12 @@ func (a *App) renderNewSessionDialog(c *ui.Context, p Palette) {
 
 		ui.Row(c).FillWidth().Padding(8, 10).Radius(8).Background(p.Canvas).Border(1, p.Border).
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-				ui.Column(c).Gap(1).Children(func() {
-					ui.Text(c, "Isolate in Dedicated Git Worktree").FontSize(12).FontWeight(500).TextColor(p.Foreground)
-					ui.Text(c, "Creates a clean kodo/<branch> worktree for conflict-free parallel coding").FontSize(10.5).TextColor(p.MutedForeground)
-				})
-				ui.Switch(c, &a.NewSessionIsolate)
+			ui.Column(c).Gap(1).Children(func() {
+				ui.Text(c, "Isolate in Dedicated Git Worktree").FontSize(12).FontWeight(500).TextColor(p.Foreground)
+				ui.Text(c, "Creates a clean kodo/<branch> worktree for conflict-free parallel coding").FontSize(10.5).TextColor(p.MutedForeground)
 			})
+			ui.Switch(c, &a.NewSessionIsolate)
+		})
 
 		ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
 			if ghostBtn(c, p, "Cancel").Clicked() {

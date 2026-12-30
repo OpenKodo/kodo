@@ -62,68 +62,73 @@ func (a *App) renderWorkbenchDock(c *ui.Context, p Palette, t *agent.Thread) {
 			leftPad = titleBarLeftInset(c, 10, 78)
 		}
 		rightPad := titleBarRightInset(c, 10)
+		headerW := max(a.DockWidth, 292+c.TitleBar().Right)
+		if a.DockMaximized {
+			headerW, _ = c.Size()
+		}
+		compactActiveTab := (headerW - leftPad - rightPad) < 365
 		ui.Row(c).FillWidth().Height(44).Padding(0, rightPad, 0, leftPad).Background(p.Canvas).
-				BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
-				Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).DragWindow().Children(func() {
+			BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
+			Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).DragWindow().Children(func() {
 
-					ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(3).Children(func() {
-						for _, dt := range allDockTabs {
-							tab := dt
-							lbl := a.dockTabLabel(tab)
-							isAct := a.DockTab == tab.Kind
-							if isAct {
-								tb := ui.Row(c).Height(28).Padding(0, 9).Radius(6).Shrink(0).
-									Background(p.Card).Border(1, p.Border).AlignItems(ui.Center).Gap(5).Cursor(ui.CursorPointer)
-								tb.Children(func() {
-									ui.Icon(c, tab.Icon).Size(13, 13).TextColor(p.Foreground)
-									ui.Text(c, lbl).FontSize(11.5).FontWeight(600).TextColor(p.Foreground).SingleLine()
-								})
-							} else {
-								tb := iconBtn(c, p, tab.Icon, 13.5, false, lbl)
-								if tb.Clicked() {
-									a.DockTab = tab.Kind
-								}
-							}
+			ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(2).Children(func() {
+				for _, dt := range allDockTabs {
+					tab := dt
+					lbl := a.dockTabLabel(tab)
+					isAct := a.DockTab == tab.Kind
+					if isAct && !compactActiveTab {
+						tb := ui.Row(c).Height(28).Padding(0, 9).Radius(6).Shrink(0).
+							Background(p.Card).Border(1, p.Border).AlignItems(ui.Center).Gap(5).Cursor(ui.CursorPointer)
+						tb.Children(func() {
+							ui.Icon(c, tab.Icon).Size(13, 13).TextColor(p.Foreground)
+							ui.Text(c, lbl).FontSize(11.5).FontWeight(600).TextColor(p.Foreground).SingleLine()
+						})
+					} else {
+						tb := iconBtn(c, p, tab.Icon, 13.5, isAct, lbl)
+						if tb.Clicked() {
+							a.DockTab = tab.Kind
 						}
-					})
+					}
+				}
+			})
 
-					ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(2).Children(func() {
-						maxIcon := IconMaximize
+			ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(2).Children(func() {
+				maxIcon := IconMaximize
 				maxTip := "Maximize Dock (" + kbdModAlt("F") + ")"
-						if a.DockMaximized {
-							maxIcon = IconMinimize
+				if a.DockMaximized {
+					maxIcon = IconMinimize
 					maxTip = "Restore Side-by-Side Split (" + kbdModAlt("F") + ")"
-						}
-						if iconBtn(c, p, maxIcon, 12.5, a.DockMaximized, maxTip).Clicked() {
-							a.DockMaximized = !a.DockMaximized
-						}
+				}
+				if iconBtn(c, p, maxIcon, 12.5, a.DockMaximized, maxTip).Clicked() {
+					a.DockMaximized = !a.DockMaximized
+				}
 				if iconBtn(c, p, IconX, 13, false, "Close Dock ("+kbdModAlt("B")+")").Clicked() {
-							a.DockOpen = false
-							a.DockMaximized = false
-						}
-					})
-				})
-
-			// Active Dock Tab Body
-			switch a.DockTab {
-			case DockFiles:
-				a.renderDockFilesTab(c, p, t)
-			case DockChanges:
-				a.renderDockChangesTab(c, p, t)
-			case DockCommit:
-				a.renderDockCommitTab(c, p, t)
-			case DockTerminal:
-				a.renderDockTerminalTab(c, p, t)
-			case DockContext:
-				a.renderDockContextTab(c, p, t)
-			case DockPreview:
-				a.renderDockPreviewTab(c, p, t)
-			case DockSwarm:
-				a.renderDockSwarmTab(c, p, t)
-			default:
-				a.renderDockChangesTab(c, p, t)
-			}
+					a.DockOpen = false
+					a.DockMaximized = false
+				}
+			})
 		})
+
+		// Active Dock Tab Body
+		switch a.DockTab {
+		case DockFiles:
+			a.renderDockFilesTab(c, p, t)
+		case DockChanges:
+			a.renderDockChangesTab(c, p, t)
+		case DockCommit:
+			a.renderDockCommitTab(c, p, t)
+		case DockTerminal:
+			a.renderDockTerminalTab(c, p, t)
+		case DockContext:
+			a.renderDockContextTab(c, p, t)
+		case DockPreview:
+			a.renderDockPreviewTab(c, p, t)
+		case DockSwarm:
+			a.renderDockSwarmTab(c, p, t)
+		default:
+			a.renderDockChangesTab(c, p, t)
+		}
+	})
 }
 
 // ---------------------------------------------------------------------------
@@ -140,25 +145,25 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 		// Compact IDE Explorer Toolbar (pure crisp icons — zero bulky text buttons!)
 		ui.Row(c).FillWidth().Height(38).Padding(0, 10).BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 			AlignItems(ui.Center).Gap(5).Children(func() {
-				if a.SelectedExplorerFile != "" {
-					if iconBtn(c, p, IconSidebar, 13, !a.ExplorerHideTree, "Toggle file tree").Clicked() {
-						a.ExplorerHideTree = !a.ExplorerHideTree
-					}
+			if a.SelectedExplorerFile != "" {
+				if iconBtn(c, p, IconSidebar, 13, !a.ExplorerHideTree, "Toggle file tree").Clicked() {
+					a.ExplorerHideTree = !a.ExplorerHideTree
 				}
-				ui.Box(c).Grow(1).MinWidth(0).Children(func() {
-					searchInput(c, p, &a.ExplorerFilter, "Filter files…")
-				})
-				if iconBtn(c, p, IconEye, 13, a.ExplorerShowHidden, "Toggle hidden dotfiles").Clicked() {
-					a.ExplorerShowHidden = !a.ExplorerShowHidden
-				}
-				if iconBtn(c, p, IconMinimize, 12.5, false, "Collapse all folders").Clicked() {
-					for _, e := range entries {
-						if e.IsDir {
-							a.ExplorerCollapsed[e.RelPath] = true
-						}
-					}
-				}
+			}
+			ui.Box(c).Grow(1).MinWidth(0).Children(func() {
+				searchInput(c, p, &a.ExplorerFilter, "Filter files…")
 			})
+			if iconBtn(c, p, IconEye, 13, a.ExplorerShowHidden, "Toggle hidden dotfiles").Clicked() {
+				a.ExplorerShowHidden = !a.ExplorerShowHidden
+			}
+			if iconBtn(c, p, IconMinimize, 12.5, false, "Collapse all folders").Clicked() {
+				for _, e := range entries {
+					if e.IsDir {
+						a.ExplorerCollapsed[e.RelPath] = true
+					}
+				}
+			}
+		})
 
 		renderTree := func(splitPane bool) {
 			scroll := ui.Scroll(c).Fill().MinHeight(0).Padding(6)
@@ -240,29 +245,29 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 				ui.Row(c).FillWidth().Height(32).Padding(0, 10).Background(p.Canvas).
 					BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 					Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Children(func() {
-						ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(6).Children(func() {
-							ui.Text(c, a.SelectedExplorerFile).Font(monoFont).FontSize(11).FontWeight(600).TextColor(p.Foreground).MaxLines(1)
-							if totalLines > 0 {
+					ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(6).Children(func() {
+						ui.Text(c, a.SelectedExplorerFile).Font(monoFont).FontSize(11).FontWeight(600).TextColor(p.Foreground).MaxLines(1)
+						if totalLines > 0 {
 							ui.Textf(c, "%sL", formatIntCommas(totalLines)).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint).SingleLine()
-							}
-						})
-						ui.Row(c).Shrink(0).Gap(2).Children(func() {
-							if toolbarPill(c, p, IconAt, a.tr("Ask", "引用"), false, false).Clicked() {
-								if !slices.Contains(a.AttachedFiles, a.SelectedExplorerFile) {
-									a.AttachedFiles = append(a.AttachedFiles, a.SelectedExplorerFile)
-								}
-								a.ComposerQuote = fmt.Sprintf("Inspect `%s` (%d lines)", a.SelectedExplorerFile, totalLines)
-								c.Toast("Referenced @" + a.SelectedExplorerFile + " in chat")
-							}
-							if iconBtn(c, p, IconCopy, 12, false, "Copy file content").Clicked() && err == nil && !isBin {
-								c.WriteClipboard(content)
-								c.Toast(a.tr("Copied file", "已复制文件内容"))
-							}
-							if iconBtn(c, p, IconX, 12, false, "Close file").Clicked() {
-								a.SelectedExplorerFile = ""
-							}
-						})
+						}
 					})
+					ui.Row(c).Shrink(0).Gap(2).Children(func() {
+						if toolbarPill(c, p, IconAt, a.tr("Ask", "引用"), false, false).Clicked() {
+							if !slices.Contains(a.AttachedFiles, a.SelectedExplorerFile) {
+								a.AttachedFiles = append(a.AttachedFiles, a.SelectedExplorerFile)
+							}
+							a.ComposerQuote = fmt.Sprintf("Inspect `%s` (%d lines)", a.SelectedExplorerFile, totalLines)
+							c.Toast("Referenced @" + a.SelectedExplorerFile + " in chat")
+						}
+						if iconBtn(c, p, IconCopy, 12, false, "Copy file content").Clicked() && err == nil && !isBin {
+							c.WriteClipboard(content)
+							c.Toast(a.tr("Copied file", "已复制文件内容"))
+						}
+						if iconBtn(c, p, IconX, 12, false, "Close file").Clicked() {
+							a.SelectedExplorerFile = ""
+						}
+					})
+				})
 
 				ui.Scroll(c).Grow(1).FillWidth().MinHeight(0).Padding(10, 10).Children(func() {
 					if err != nil {
@@ -299,11 +304,11 @@ func (a *App) renderDockFilesTab(c *ui.Context, p Palette, t *agent.Thread) {
 					ui.Row(c).FillWidth().Height(34).Padding(0, 12).Background(p.Canvas).
 						BorderWidth(1, 0, 0, 0).BorderColor(p.Border).
 						Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-							ui.Text(c, a.trf("Showing first %d of %s lines", "当前显示前 %d / %s 行", maxPreviewLines, formatIntCommas(totalLines))).FontSize(11).TextColor(p.MutedForeground)
-							if toolbarPill(c, p, nil, a.tr("Load full file", "加载完整文件"), false, false).Clicked() {
-								a.ExplorerFullFile[a.SelectedExplorerFile] = true
-							}
-						})
+						ui.Text(c, a.trf("Showing first %d of %s lines", "当前显示前 %d / %s 行", maxPreviewLines, formatIntCommas(totalLines))).FontSize(11).TextColor(p.MutedForeground)
+						if toolbarPill(c, p, nil, a.tr("Load full file", "加载完整文件"), false, false).Clicked() {
+							a.ExplorerFullFile[a.SelectedExplorerFile] = true
+						}
+					})
 				}
 			})
 		}
@@ -344,34 +349,34 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 	ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
 		ui.Row(c).FillWidth().Padding(7, 10).BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Children(func() {
-				ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-					ui.Textf(c, "%d changed", len(diffs)).FontSize(12).FontWeight(600).TextColor(p.Foreground).SingleLine()
-					mode := "unified"
-					if useSplit {
-						mode = "sbs"
-					}
-					segmentedControl(c, p, []segmentOption{
-						{ID: "unified", Label: "Unified"},
-						{ID: "sbs", Label: "Split"},
-					}, mode, func(sel string) {
-						a.DiffModeUserSet = true
-						a.SideBySideDiff = (sel == "sbs")
-						if a.SideBySideDiff && !a.DockMaximized && a.DockWidth < 680 {
-							a.DockWidth = 680
-						}
-					})
-				})
-				ui.Row(c).Gap(4).Children(func() {
-					if iconBtn(c, p, IconRefresh, 12.5, false, "Refresh diff").Clicked() && t != nil {
-						a.InvalidateGitDockCache()
-						a.Engine.RefreshThreadDiff(t.ID)
-					}
-					if toolbarPill(c, p, IconGitCommit, "Commit →", false, false).Clicked() {
-						a.InvalidateGitDockCache()
-						a.DockTab = DockCommit
+			ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+				ui.Textf(c, "%d changed", len(diffs)).FontSize(12).FontWeight(600).TextColor(p.Foreground).SingleLine()
+				mode := "unified"
+				if useSplit {
+					mode = "sbs"
+				}
+				segmentedControl(c, p, []segmentOption{
+					{ID: "unified", Label: "Unified"},
+					{ID: "sbs", Label: "Split"},
+				}, mode, func(sel string) {
+					a.DiffModeUserSet = true
+					a.SideBySideDiff = (sel == "sbs")
+					if a.SideBySideDiff && !a.DockMaximized && a.DockWidth < 680 {
+						a.DockWidth = 680
 					}
 				})
 			})
+			ui.Row(c).Gap(4).Children(func() {
+				if iconBtn(c, p, IconRefresh, 12.5, false, "Refresh diff").Clicked() && t != nil {
+					a.InvalidateGitDockCache()
+					a.Engine.RefreshThreadDiff(t.ID)
+				}
+				if toolbarPill(c, p, IconGitCommit, "Commit →", false, false).Clicked() {
+					a.InvalidateGitDockCache()
+					a.DockTab = DockCommit
+				}
+			})
+		})
 
 		if len(diffs) == 0 {
 			ui.Column(c).Grow(1).FillWidth().AlignItems(ui.Center).Justify(ui.Center).Gap(6).Padding(24).Children(func() {
@@ -391,82 +396,82 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 		// Compact changed-files selector list
 		ui.Scroll(c).FillWidth().MaxHeight(96).Background(p.Canvas).
 			BorderWidth(0, 0, 1, 0).BorderColor(p.Border).Padding(5, 8).Children(func() {
-				ui.Column(c).FillWidth().Gap(2).Children(func() {
-					for idx, fd := range diffs {
-						di := idx
-						isSel := di == a.SelectedDiffIdx
-						bg := ui.Transparent
-						if isSel {
-							bg = p.Card
-						}
-						r := ui.Row(c).FillWidth().Height(25).Padding(0, 8).Radius(6).Background(bg).
-							Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Cursor(ui.CursorPointer)
-						if isSel {
-							r.Border(1, p.Border)
-						} else if r.Hovered() {
-							r.Background(p.Muted)
-						}
-						r.Children(func() {
-							ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(6).Children(func() {
-								stCol := p.Working
-								if fd.Status == "A" {
-									stCol = p.Success
-								} else if fd.Status == "D" {
-									stCol = p.Destructive
-								}
-								ui.Text(c, firstStr(fd.Status, "M")).Font(monoFont).FontSize(10).FontWeight(700).TextColor(stCol).SingleLine()
-								ui.Text(c, fd.Path).Font(monoFont).FontSize(11).TextColor(p.Foreground).MaxLines(1)
-							})
-							ui.Row(c).Shrink(0).Gap(4).Children(func() {
-								if fd.Insertions > 0 {
-								ui.Textf(c, "+%d", fd.Insertions).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.DiffAdded)
-								}
-								if fd.Deletions > 0 {
-								ui.Textf(c, "-%d", fd.Deletions).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.DiffRemoved)
-								}
-							})
-						})
-						if r.Clicked() {
-							a.SelectedDiffIdx = di
-						}
+			ui.Column(c).FillWidth().Gap(2).Children(func() {
+				for idx, fd := range diffs {
+					di := idx
+					isSel := di == a.SelectedDiffIdx
+					bg := ui.Transparent
+					if isSel {
+						bg = p.Card
 					}
-				})
+					r := ui.Row(c).FillWidth().Height(25).Padding(0, 8).Radius(6).Background(bg).
+						Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Cursor(ui.CursorPointer)
+					if isSel {
+						r.Border(1, p.Border)
+					} else if r.Hovered() {
+						r.Background(p.Muted)
+					}
+					r.Children(func() {
+						ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(6).Children(func() {
+							stCol := p.Working
+							if fd.Status == "A" {
+								stCol = p.Success
+							} else if fd.Status == "D" {
+								stCol = p.Destructive
+							}
+							ui.Text(c, firstStr(fd.Status, "M")).Font(monoFont).FontSize(10).FontWeight(700).TextColor(stCol).SingleLine()
+							ui.Text(c, fd.Path).Font(monoFont).FontSize(11).TextColor(p.Foreground).MaxLines(1)
+						})
+						ui.Row(c).Shrink(0).Gap(4).Children(func() {
+							if fd.Insertions > 0 {
+								ui.Textf(c, "+%d", fd.Insertions).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.DiffAdded)
+							}
+							if fd.Deletions > 0 {
+								ui.Textf(c, "-%d", fd.Deletions).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.DiffRemoved)
+							}
+						})
+					})
+					if r.Clicked() {
+						a.SelectedDiffIdx = di
+					}
+				}
 			})
+		})
 
 		// Active file bar: path + Ask in Chat + Stage + Revert
 		ui.Row(c).FillWidth().Padding(5, 10).Background(p.Canvas).
 			BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Children(func() {
-				ui.Text(c, active.Path).Font(monoFont).FontSize(11.5).FontWeight(600).TextColor(p.Foreground).MaxLines(1).Grow(1)
-				ui.Row(c).Shrink(0).Gap(3).Children(func() {
-					if toolbarPill(c, p, IconMessage, "Ask", false, false).Clicked() {
-						if !slices.Contains(a.AttachedFiles, active.Path) {
-							a.AttachedFiles = append(a.AttachedFiles, active.Path)
-						}
-						a.ComposerQuote = fmt.Sprintf("Diff in %s (+%d -%d)", active.Path, active.Insertions, active.Deletions)
-						c.Toast("Quoted " + filepath.Base(active.Path) + " diff into chat")
+			ui.Text(c, active.Path).Font(monoFont).FontSize(11.5).FontWeight(600).TextColor(p.Foreground).MaxLines(1).Grow(1)
+			ui.Row(c).Shrink(0).Gap(3).Children(func() {
+				if toolbarPill(c, p, IconMessage, "Ask", false, false).Clicked() {
+					if !slices.Contains(a.AttachedFiles, active.Path) {
+						a.AttachedFiles = append(a.AttachedFiles, active.Path)
 					}
-					if toolbarPill(c, p, IconPlus, "Stage", false, false).Clicked() {
-						if err := worktree.StageFile(ws, active.Path); err != nil {
-							c.Toast("Stage failed: " + err.Error())
-						} else {
-							a.InvalidateGitDockCache()
-							c.Toast("Staged " + filepath.Base(active.Path))
-						}
+					a.ComposerQuote = fmt.Sprintf("Diff in %s (+%d -%d)", active.Path, active.Insertions, active.Deletions)
+					c.Toast("Quoted " + filepath.Base(active.Path) + " diff into chat")
+				}
+				if toolbarPill(c, p, IconPlus, "Stage", false, false).Clicked() {
+					if err := worktree.StageFile(ws, active.Path); err != nil {
+						c.Toast("Stage failed: " + err.Error())
+					} else {
+						a.InvalidateGitDockCache()
+						c.Toast("Staged " + filepath.Base(active.Path))
 					}
-					if toolbarPill(c, p, IconRollback, "Revert", false, false).Clicked() {
-						if err := worktree.DiscardFile(ws, active.Path); err != nil {
-							c.Toast("Revert failed: " + err.Error())
-						} else {
-							a.InvalidateGitDockCache()
-							if t != nil {
-								a.Engine.RefreshThreadDiff(t.ID)
-							}
-							c.Toast("Reverted " + filepath.Base(active.Path))
+				}
+				if toolbarPill(c, p, IconRollback, "Revert", false, false).Clicked() {
+					if err := worktree.DiscardFile(ws, active.Path); err != nil {
+						c.Toast("Revert failed: " + err.Error())
+					} else {
+						a.InvalidateGitDockCache()
+						if t != nil {
+							a.Engine.RefreshThreadDiff(t.ID)
 						}
+						c.Toast("Reverted " + filepath.Base(active.Path))
 					}
-				})
+				}
 			})
+		})
 
 		// Diff lines scroll (Unified or Split, with Hunk-level "Ask →" bridge to Chat!)
 		ui.Scroll(c).Grow(1).FillWidth().MinHeight(0).Padding(8).Children(func() {
@@ -478,12 +483,12 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 							ui.Row(c).FillWidth().Padding(3, 8).Background(p.Canvas).
 								BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 								Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-									ui.Text(c, hunkTxt).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).MaxLines(1)
-									if toolbarPill(c, p, nil, "Ask →", false, false).Clicked() {
-										a.ComposerQuote = fmt.Sprintf("%s %s", active.Path, hunkTxt)
-										c.Toast("Quoted diff hunk into chat")
-									}
-								})
+								ui.Text(c, hunkTxt).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).MaxLines(1)
+								if toolbarPill(c, p, nil, "Ask →", false, false).Clicked() {
+									a.ComposerQuote = fmt.Sprintf("%s %s", active.Path, hunkTxt)
+									c.Toast("Quoted diff hunk into chat")
+								}
+							})
 							continue
 						}
 						ui.Row(c).FillWidth().Gap(0).Children(func() {
@@ -501,12 +506,12 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 							ui.Row(c).FillWidth().Padding(3, 8).Background(p.Canvas).
 								BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 								Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
-									ui.Text(c, hunkTxt).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).MaxLines(1)
-									if toolbarPill(c, p, nil, "Ask →", false, false).Clicked() {
-										a.ComposerQuote = fmt.Sprintf("%s %s", active.Path, hunkTxt)
-										c.Toast("Quoted diff hunk into chat")
-									}
-								})
+								ui.Text(c, hunkTxt).Font(monoFont).FontSize(10).TextColor(p.MutedForeground).MaxLines(1)
+								if toolbarPill(c, p, nil, "Ask →", false, false).Clicked() {
+									a.ComposerQuote = fmt.Sprintf("%s %s", active.Path, hunkTxt)
+									c.Toast("Quoted diff hunk into chat")
+								}
+							})
 							continue
 						}
 						if r.LeftKind == worktree.DiffContext {
@@ -578,10 +583,10 @@ func (a *App) renderDiffCell(c *ui.Context, p Palette, lineNo int, text string, 
 	ui.Row(c).Grow(1).FillHeight().MinWidth(0).Padding(2, 6).Background(bg).
 		BorderWidth(0, bw, 0, 0).BorderColor(p.Border).Gap(6).Children(func() {
 		ui.Text(c, noStr).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint).Width(22).Shrink(0)
-			ui.Box(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, text).Font(monoFont).FontSize(10.5).TextColor(fg).Wrap().Selectable()
-			})
+		ui.Box(c).Grow(1).MinWidth(0).Children(func() {
+			ui.Text(c, text).Font(monoFont).FontSize(10.5).TextColor(fg).Wrap().Selectable()
 		})
+	})
 }
 
 func gitCheckbox(c *ui.Context, p Palette, checked bool) ui.Element {
@@ -625,207 +630,207 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 		// 1. Branch Switcher + Sync Toolbar
 		ui.Row(c).FillWidth().Padding(7, 10).BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Children(func() {
-				brAnchor := toolbarPill(c, p, IconGitBranch, st.Branch, a.BranchPopoverOpen, true)
-				if brAnchor.Clicked() {
-					a.BranchPopoverOpen = !a.BranchPopoverOpen
-				}
-				anchoredPopover(c, p, brAnchor, &a.BranchPopoverOpen, 250, false, false, func() {
-					ui.Column(c).FillWidth().Padding(8).Gap(6).Children(func() {
-						ui.Text(c, "Switch or Create Branch").FontSize(10.5).FontWeight(600).TextColor(p.Faint).Padding(2, 4)
-						for _, bName := range st.Branches {
-							bn := bName
-							isCur := bn == st.Branch
-							r := ui.Row(c).FillWidth().Padding(5, 8).Radius(6).Justify(ui.SpaceBetween).AlignItems(ui.Center).Cursor(ui.CursorPointer)
-							if r.Hovered() || isCur {
-								r.Background(p.Muted)
+			brAnchor := toolbarPill(c, p, IconGitBranch, st.Branch, a.BranchPopoverOpen, true)
+			if brAnchor.Clicked() {
+				a.BranchPopoverOpen = !a.BranchPopoverOpen
+			}
+			anchoredPopover(c, p, brAnchor, &a.BranchPopoverOpen, 250, false, false, func() {
+				ui.Column(c).FillWidth().Padding(8).Gap(6).Children(func() {
+					ui.Text(c, "Switch or Create Branch").FontSize(10.5).FontWeight(600).TextColor(p.Faint).Padding(2, 4)
+					for _, bName := range st.Branches {
+						bn := bName
+						isCur := bn == st.Branch
+						r := ui.Row(c).FillWidth().Padding(5, 8).Radius(6).Justify(ui.SpaceBetween).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+						if r.Hovered() || isCur {
+							r.Background(p.Muted)
+						}
+						r.Children(func() {
+							ui.Text(c, bn).Font(monoFont).FontSize(11.5).TextColor(p.Foreground)
+							if isCur {
+								ui.Icon(c, IconCheck).Size(11.5, 11.5).TextColor(p.Ember)
 							}
-							r.Children(func() {
-								ui.Text(c, bn).Font(monoFont).FontSize(11.5).TextColor(p.Foreground)
-								if isCur {
-									ui.Icon(c, IconCheck).Size(11.5, 11.5).TextColor(p.Ember)
+						})
+						if r.Clicked() && !isCur {
+							if err := worktree.SwitchOrCreateBranch(ws, bn, false); err != nil {
+								c.Toast("Checkout failed: " + err.Error())
+							} else {
+								a.InvalidateGitDockCache()
+								if t != nil {
+									a.Engine.RefreshThreadDiff(t.ID)
 								}
-							})
-							if r.Clicked() && !isCur {
-								if err := worktree.SwitchOrCreateBranch(ws, bn, false); err != nil {
-									c.Toast("Checkout failed: " + err.Error())
-								} else {
-									a.InvalidateGitDockCache()
-									if t != nil {
-										a.Engine.RefreshThreadDiff(t.ID)
-									}
-									a.BranchPopoverOpen = false
+								a.BranchPopoverOpen = false
+							}
+						}
+					}
+					ui.Box(c).FillWidth().Height(1).Background(p.Border)
+					ui.Row(c).FillWidth().Gap(4).Children(func() {
+						in := styledInput(c, p, &a.NewBranchDraft, "feat/new-branch…")
+						create := in.Submitted()
+						if primaryBtn(c, p, "Create").Clicked() {
+							create = true
+						}
+						if create && strings.TrimSpace(a.NewBranchDraft) != "" {
+							if err := worktree.SwitchOrCreateBranch(ws, a.NewBranchDraft, true); err != nil {
+								c.Toast("Branch error: " + err.Error())
+							} else {
+								a.NewBranchDraft = ""
+								a.BranchPopoverOpen = false
+								a.InvalidateGitDockCache()
+								if t != nil {
+									a.Engine.RefreshThreadDiff(t.ID)
 								}
 							}
 						}
-						ui.Box(c).FillWidth().Height(1).Background(p.Border)
-						ui.Row(c).FillWidth().Gap(4).Children(func() {
-							in := styledInput(c, p, &a.NewBranchDraft, "feat/new-branch…")
-							create := in.Submitted()
-							if primaryBtn(c, p, "Create").Clicked() {
-								create = true
-							}
-							if create && strings.TrimSpace(a.NewBranchDraft) != "" {
-								if err := worktree.SwitchOrCreateBranch(ws, a.NewBranchDraft, true); err != nil {
-									c.Toast("Branch error: " + err.Error())
-								} else {
-									a.NewBranchDraft = ""
-									a.BranchPopoverOpen = false
-									a.InvalidateGitDockCache()
-									if t != nil {
-										a.Engine.RefreshThreadDiff(t.ID)
-									}
-								}
-							}
-						})
 					})
 				})
-
-				ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
-					if a.GitBusyOp != "" {
-						ui.Spinner(c).Size(12, 12)
-					}
-					runAsyncGit := func(opName, okMsg string, fn func() error) {
-						if a.GitBusyOp != "" {
-							return
-						}
-						a.GitBusyOp = opName
-						tid := ""
-						if t != nil {
-							tid = t.ID
-						}
-						go func() {
-							err := fn()
-							a.DispatchUI(func() {
-								a.GitBusyOp = ""
-								a.InvalidateGitDockCache()
-								if tid != "" {
-									a.Engine.RefreshThreadDiff(tid)
-								}
-								if err != nil {
-									a.PendingToast = opName + " failed: " + err.Error()
-								} else {
-									a.PendingToast = okMsg
-								}
-							})
-						}()
-					}
-					if toolbarPill(c, p, nil, "Stash", a.GitBusyOp == "Stash", false).Clicked() {
-						runAsyncGit("Stash", a.tr("Stashed working tree", "已暂存当前工作区修改"), func() error {
-							return worktree.StashSave(ws, "kodo stash")
-						})
-					}
-					if len(st.Stashes) > 0 {
-						if toolbarPill(c, p, nil, "Pop", a.GitBusyOp == "Pop", false).Clicked() {
-							runAsyncGit("Pop", a.tr("Restored stashed changes", "已恢复暂存修改"), func() error {
-								return worktree.StashPop(ws)
-							})
-						}
-					}
-					if toolbarPill(c, p, nil, "Pull", a.GitBusyOp == "Pull", false).Clicked() {
-						runAsyncGit("Pull", a.tr("Pulled latest", "已拉取最新代码"), func() error {
-							_, err := worktree.GitPull(ws)
-							return err
-						})
-					}
-					if toolbarPill(c, p, nil, "Push", a.GitBusyOp == "Push", false).Clicked() {
-						runAsyncGit("Push", a.tr("Pushed branch", "已推送分支"), func() error {
-							_, err := worktree.GitPush(ws)
-							return err
-						})
-					}
-				})
 			})
+
+			ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
+				if a.GitBusyOp != "" {
+					ui.Spinner(c).Size(12, 12)
+				}
+				runAsyncGit := func(opName, okMsg string, fn func() error) {
+					if a.GitBusyOp != "" {
+						return
+					}
+					a.GitBusyOp = opName
+					tid := ""
+					if t != nil {
+						tid = t.ID
+					}
+					go func() {
+						err := fn()
+						a.DispatchUI(func() {
+							a.GitBusyOp = ""
+							a.InvalidateGitDockCache()
+							if tid != "" {
+								a.Engine.RefreshThreadDiff(tid)
+							}
+							if err != nil {
+								a.PendingToast = opName + " failed: " + err.Error()
+							} else {
+								a.PendingToast = okMsg
+							}
+						})
+					}()
+				}
+				if toolbarPill(c, p, nil, "Stash", a.GitBusyOp == "Stash", false).Clicked() {
+					runAsyncGit("Stash", a.tr("Stashed working tree", "已暂存当前工作区修改"), func() error {
+						return worktree.StashSave(ws, "kodo stash")
+					})
+				}
+				if len(st.Stashes) > 0 {
+					if toolbarPill(c, p, nil, "Pop", a.GitBusyOp == "Pop", false).Clicked() {
+						runAsyncGit("Pop", a.tr("Restored stashed changes", "已恢复暂存修改"), func() error {
+							return worktree.StashPop(ws)
+						})
+					}
+				}
+				if toolbarPill(c, p, nil, "Pull", a.GitBusyOp == "Pull", false).Clicked() {
+					runAsyncGit("Pull", a.tr("Pulled latest", "已拉取最新代码"), func() error {
+						_, err := worktree.GitPull(ws)
+						return err
+					})
+				}
+				if toolbarPill(c, p, nil, "Push", a.GitBusyOp == "Push", false).Clicked() {
+					runAsyncGit("Push", a.tr("Pushed branch", "已推送分支"), func() error {
+						_, err := worktree.GitPush(ws)
+						return err
+					})
+				}
+			})
+		})
 
 		// 2. Commit Message Box (✨ AI Generate icon tucked inside top-right + full-width Commit button)
 		ui.Column(c).FillWidth().Padding(10, 12).
 			BorderWidth(0, 0, 1, 0).BorderColor(p.Border).Gap(8).Children(func() {
-				box := ui.Row(c).FillWidth().Padding(8, 8, 8, 10).Radius(8).Background(p.Canvas).Border(1, p.BorderStrong).
-					AlignItems(ui.Start).Gap(6)
-				box.Children(func() {
-					ta := ui.TextAreaBase(c, &a.CommitMessageDraft).Grow(1).MinWidth(0).Lines(2, 5).
-						FontSize(12.5).LineHeight(1.45).TextColor(p.Foreground).
-						Placeholder("Commit message…").PlaceholderColor(p.Faint)
-					ta.OnTextKey(func(k ui.TextKey) bool {
-						if k.Key == ui.KeyEnter && (k.Mods&ui.Cmd) != 0 {
-							msg := strings.TrimSpace(k.Text())
-							if msg != "" && (len(st.Staged) > 0 || len(st.Unstaged) > 0) {
-								if len(st.Staged) == 0 && len(st.Unstaged) > 0 {
-									_ = worktree.StageAll(ws)
-								}
-								if err := worktree.CommitStaged(ws, msg); err != nil {
-									a.PendingToast = "Commit failed: " + err.Error()
-								} else {
-									k.SetText("")
-									a.CommitMessageDraft = ""
-									a.InvalidateGitDockCache()
-									if t != nil {
-										a.Engine.RefreshThreadDiff(t.ID)
-									}
-									a.PendingToast = "Committed changes"
-								}
+			box := ui.Row(c).FillWidth().Padding(8, 8, 8, 10).Radius(8).Background(p.Canvas).Border(1, p.BorderStrong).
+				AlignItems(ui.Start).Gap(6)
+			box.Children(func() {
+				ta := ui.TextAreaBase(c, &a.CommitMessageDraft).Grow(1).MinWidth(0).Lines(2, 5).
+					FontSize(12.5).LineHeight(1.45).TextColor(p.Foreground).
+					Placeholder("Commit message…").PlaceholderColor(p.Faint)
+				ta.OnTextKey(func(k ui.TextKey) bool {
+					if k.Key == ui.KeyEnter && (k.Mods&ui.Cmd) != 0 {
+						msg := strings.TrimSpace(k.Text())
+						if msg != "" && (len(st.Staged) > 0 || len(st.Unstaged) > 0) {
+							if len(st.Staged) == 0 && len(st.Unstaged) > 0 {
+								_ = worktree.StageAll(ws)
 							}
-							return true
+							if err := worktree.CommitStaged(ws, msg); err != nil {
+								a.PendingToast = "Commit failed: " + err.Error()
+							} else {
+								k.SetText("")
+								a.CommitMessageDraft = ""
+								a.InvalidateGitDockCache()
+								if t != nil {
+									a.Engine.RefreshThreadDiff(t.ID)
+								}
+								a.PendingToast = "Committed changes"
+							}
 						}
-						return false
+						return true
+					}
+					return false
+				})
+
+				if a.GeneratingCommitMsg {
+					ui.Box(c).Size(24, 24).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+						ui.Spinner(c).Size(12, 12)
 					})
-
-					if a.GeneratingCommitMsg {
-						ui.Box(c).Size(24, 24).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-							ui.Spinner(c).Size(12, 12)
-						})
-					} else {
-						aiBtn := iconBtn(c, p, IconSparkles, 13, false, "Generate commit message with AI")
-						if aiBtn.Clicked() {
-							a.GeneratingCommitMsg = true
-							tid := ""
-							if t != nil {
-								tid = t.ID
-							}
-							a.Engine.GenerateCommitMessage(tid, func(msg string, err error) {
-								a.DispatchUI(func() {
-									a.GeneratingCommitMsg = false
-									if err == nil && msg != "" {
-										a.CommitMessageDraft = msg
-									}
-								})
-							})
-						}
-					}
-				})
-
-				canCommit := strings.TrimSpace(a.CommitMessageDraft) != "" && (len(st.Staged) > 0 || len(st.Unstaged) > 0)
-				btnBg := p.Muted
-				btnFg := p.MutedForeground
-				if canCommit {
-					btnBg = p.Primary
-					btnFg = p.PrimaryText
-				}
-				commitLbl := "Commit"
-				if len(st.Staged) == 0 && len(st.Unstaged) > 0 {
-					commitLbl = "Stage All & Commit"
-				}
-				commitBtn := ui.Row(c).FillWidth().Height(32).Radius(8).Background(btnBg).
-					AlignItems(ui.Center).Justify(ui.Center).Gap(6).Cursor(ui.CursorPointer)
-				commitBtn.Children(func() {
-					ui.Text(c, commitLbl).FontSize(12.5).FontWeight(600).TextColor(btnFg).SingleLine()
-				ui.Text(c, kbdMod("↵")).Font(monoFont).FontSize(10.5).TextColor(btnFg).Opacity(0.75).SingleLine()
-				})
-				if canCommit && commitBtn.Clicked() {
-					if len(st.Staged) == 0 && len(st.Unstaged) > 0 {
-						_ = worktree.StageAll(ws)
-					}
-					if err := worktree.CommitStaged(ws, a.CommitMessageDraft); err != nil {
-						c.Toast("Commit failed: " + err.Error())
-					} else {
-						a.CommitMessageDraft = ""
-						a.InvalidateGitDockCache()
+				} else {
+					aiBtn := iconBtn(c, p, IconSparkles, 13, false, "Generate commit message with AI")
+					if aiBtn.Clicked() {
+						a.GeneratingCommitMsg = true
+						tid := ""
 						if t != nil {
-							a.Engine.RefreshThreadDiff(t.ID)
+							tid = t.ID
 						}
-						c.Toast("Committed to " + st.Branch)
+						a.Engine.GenerateCommitMessage(tid, func(msg string, err error) {
+							a.DispatchUI(func() {
+								a.GeneratingCommitMsg = false
+								if err == nil && msg != "" {
+									a.CommitMessageDraft = msg
+								}
+							})
+						})
 					}
 				}
 			})
+
+			canCommit := strings.TrimSpace(a.CommitMessageDraft) != "" && (len(st.Staged) > 0 || len(st.Unstaged) > 0)
+			btnBg := p.Muted
+			btnFg := p.MutedForeground
+			if canCommit {
+				btnBg = p.Primary
+				btnFg = p.PrimaryText
+			}
+			commitLbl := "Commit"
+			if len(st.Staged) == 0 && len(st.Unstaged) > 0 {
+				commitLbl = "Stage All & Commit"
+			}
+			commitBtn := ui.Row(c).FillWidth().Height(32).Radius(8).Background(btnBg).
+				AlignItems(ui.Center).Justify(ui.Center).Gap(6).Cursor(ui.CursorPointer)
+			commitBtn.Children(func() {
+				ui.Text(c, commitLbl).FontSize(12.5).FontWeight(600).TextColor(btnFg).SingleLine()
+				ui.Text(c, kbdMod("↵")).Font(monoFont).FontSize(10.5).TextColor(btnFg).Opacity(0.75).SingleLine()
+			})
+			if canCommit && commitBtn.Clicked() {
+				if len(st.Staged) == 0 && len(st.Unstaged) > 0 {
+					_ = worktree.StageAll(ws)
+				}
+				if err := worktree.CommitStaged(ws, a.CommitMessageDraft); err != nil {
+					c.Toast("Commit failed: " + err.Error())
+				} else {
+					a.CommitMessageDraft = ""
+					a.InvalidateGitDockCache()
+					if t != nil {
+						a.Engine.RefreshThreadDiff(t.ID)
+					}
+					c.Toast("Committed to " + st.Branch)
+				}
+			}
+		})
 
 		// 3. Lightweight IDE Checkbox File Lists + Commit History (zero heavy gray boxes per file!)
 		ui.Scroll(c).Grow(1).FillWidth().MinHeight(0).Padding(10, 12).Children(func() {
@@ -999,61 +1004,61 @@ func (a *App) renderDockTerminalTab(c *ui.Context, p Palette, t *agent.Thread) {
 		ui.Row(c).FillWidth().Padding(6, 10).Background(p.Canvas).
 			BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Children(func() {
-				ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(4).Children(func() {
-					for idx, tab := range t.PTYTabs {
-						ti := idx
-						isAct := ti == t.ActivePTY
-						bg := ui.Transparent
-						if isAct {
-							bg = p.Card
-						}
-						closeClicked := false
-						tb := ui.Row(c).Height(25).Padding(0, 8).Radius(6).Background(bg).
-							AlignItems(ui.Center).Gap(5).Cursor(ui.CursorPointer)
-						if isAct {
-							tb.Border(1, p.Border)
-						}
-						tb.Children(func() {
-							ui.Box(c).Size(5.5, 5.5).Radius(3).Background(p.Success)
-							ui.Text(c, tab.Title).Font(monoFont).FontSize(11).TextColor(p.Foreground).SingleLine()
-							if len(t.PTYTabs) > 1 {
-								xb := ui.Box(c).Size(14, 14).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-									ui.Icon(c, IconX).Size(9.5, 9.5).TextColor(p.Faint)
-								})
-								if xb.Clicked() {
-									closeClicked = true
-								}
-							}
-						})
-						if closeClicked {
-							a.Engine.ClosePTYTab(t.ID, ti)
-						} else if tb.Clicked() {
-							a.Engine.SelectPTYTab(t.ID, ti)
-						}
+			ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(4).Children(func() {
+				for idx, tab := range t.PTYTabs {
+					ti := idx
+					isAct := ti == t.ActivePTY
+					bg := ui.Transparent
+					if isAct {
+						bg = p.Card
 					}
-					if iconBtn(c, p, IconPlus, 12.5, false, a.tr("New terminal tab", "新建终端标签页")).Clicked() {
-						a.Engine.NewPTYTab(t.ID)
+					closeClicked := false
+					tb := ui.Row(c).Height(25).Padding(0, 8).Radius(6).Background(bg).
+						AlignItems(ui.Center).Gap(5).Cursor(ui.CursorPointer)
+					if isAct {
+						tb.Border(1, p.Border)
 					}
-				})
-
-				ui.Row(c).Shrink(0).Gap(4).Children(func() {
-					if toolbarPill(c, p, nil, "Ctrl+C", false, false).Clicked() {
-						a.Engine.InterruptPTY(t.ID)
-					}
-					if toolbarPill(c, p, nil, a.tr("Clear", "清屏"), false, false).Clicked() {
-						a.Engine.ClearPTY(t.ID)
-					}
-					if activeTab != nil {
-						if toolbarPill(c, p, IconSparkles, a.tr("Fix in Chat", "发送到对话修复"), false, false).Clicked() {
-							tail := activeTab.TailText(2000)
-							if tail != "" {
-								a.Engine.SubmitOrQueuePrompt(t.ID, "Diagnose and fix this terminal error:\n```\n"+tail+"\n```", nil, nil)
-								c.Toast(a.tr("Sent terminal output to Kodo", "已将终端输出发送给 Kodo"))
+					tb.Children(func() {
+						ui.Box(c).Size(5.5, 5.5).Radius(3).Background(p.Success)
+						ui.Text(c, tab.Title).Font(monoFont).FontSize(11).TextColor(p.Foreground).SingleLine()
+						if len(t.PTYTabs) > 1 {
+							xb := ui.Box(c).Size(14, 14).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+								ui.Icon(c, IconX).Size(9.5, 9.5).TextColor(p.Faint)
+							})
+							if xb.Clicked() {
+								closeClicked = true
 							}
 						}
+					})
+					if closeClicked {
+						a.Engine.ClosePTYTab(t.ID, ti)
+					} else if tb.Clicked() {
+						a.Engine.SelectPTYTab(t.ID, ti)
 					}
-				})
+				}
+				if iconBtn(c, p, IconPlus, 12.5, false, a.tr("New terminal tab", "新建终端标签页")).Clicked() {
+					a.Engine.NewPTYTab(t.ID)
+				}
 			})
+
+			ui.Row(c).Shrink(0).Gap(4).Children(func() {
+				if toolbarPill(c, p, nil, "Ctrl+C", false, false).Clicked() {
+					a.Engine.InterruptPTY(t.ID)
+				}
+				if toolbarPill(c, p, nil, a.tr("Clear", "清屏"), false, false).Clicked() {
+					a.Engine.ClearPTY(t.ID)
+				}
+				if activeTab != nil {
+					if toolbarPill(c, p, IconSparkles, a.tr("Fix in Chat", "发送到对话修复"), false, false).Clicked() {
+						tail := activeTab.TailText(2000)
+						if tail != "" {
+							a.Engine.SubmitOrQueuePrompt(t.ID, "Diagnose and fix this terminal error:\n```\n"+tail+"\n```", nil, nil)
+							c.Toast(a.tr("Sent terminal output to Kodo", "已将终端输出发送给 Kodo"))
+						}
+					}
+				}
+			})
+		})
 
 		// Primary Engine: True 120fps Ghostty (libghostty-vt) Native GPU Terminal View!
 		if activeTab != nil && activeTab.Ghostty != nil {
@@ -1175,25 +1180,25 @@ func (a *App) renderDockPreviewTab(c *ui.Context, p Palette, t *agent.Thread) {
 	ui.Column(c).Grow(1).FillWidth().MinHeight(0).Children(func() {
 		ui.Row(c).FillWidth().Padding(7, 10).BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 			Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Children(func() {
-				segmentedControl(c, p, []segmentOption{
-					{ID: "browser", Label: a.tr("Web Browser", "内置浏览器")},
-					{ID: "artifact", Label: a.tr("Live Artifact", "实时产物")},
-					{ID: "media", Label: a.tr("Media Studio", "媒体工坊")},
-				}, a.PreviewMode, func(m string) {
-					a.PreviewMode = m
-				})
-				if a.PreviewMode == "artifact" && a.ArtifactCode != "" {
-					ui.Row(c).Gap(4).Children(func() {
-						if toolbarPill(c, p, IconCode, "Source", a.ArtifactSourceMode, false).Clicked() {
-							a.ArtifactSourceMode = !a.ArtifactSourceMode
-						}
-						if toolbarPill(c, p, IconCopy, "Copy", false, false).Clicked() {
-							c.WriteClipboard(a.ArtifactCode)
-							c.Toast("Copied artifact source")
-						}
-					})
-				}
+			segmentedControl(c, p, []segmentOption{
+				{ID: "browser", Label: a.tr("Web Browser", "内置浏览器")},
+				{ID: "artifact", Label: a.tr("Live Artifact", "实时产物")},
+				{ID: "media", Label: a.tr("Media Studio", "媒体工坊")},
+			}, a.PreviewMode, func(m string) {
+				a.PreviewMode = m
 			})
+			if a.PreviewMode == "artifact" && a.ArtifactCode != "" {
+				ui.Row(c).Gap(4).Children(func() {
+					if toolbarPill(c, p, IconCode, "Source", a.ArtifactSourceMode, false).Clicked() {
+						a.ArtifactSourceMode = !a.ArtifactSourceMode
+					}
+					if toolbarPill(c, p, IconCopy, "Copy", false, false).Clicked() {
+						c.WriteClipboard(a.ArtifactCode)
+						c.Toast("Copied artifact source")
+					}
+				})
+			}
+		})
 
 		if a.PreviewMode == "media" {
 			a.renderDockMediaStudio(c, p, t)
@@ -1237,34 +1242,34 @@ func (a *App) renderDockPreviewTab(c *ui.Context, p Palette, t *agent.Thread) {
 		ui.Row(c).FillWidth().Padding(6, 10).Background(p.Canvas).
 			BorderWidth(0, 0, 1, 0).BorderColor(p.Border).
 			AlignItems(ui.Center).Gap(4).Children(func() {
-				if iconBtn(c, p, IconArrowLeft, 12.5, false, "Back").Clicked() && wv != nil {
-					wv.Page().GoBack()
+			if iconBtn(c, p, IconArrowLeft, 12.5, false, "Back").Clicked() && wv != nil {
+				wv.Page().GoBack()
+			}
+			if iconBtn(c, p, IconArrowRight, 12.5, false, "Forward").Clicked() && wv != nil {
+				wv.Page().GoForward()
+			}
+			if iconBtn(c, p, IconRefresh, 12.5, false, "Reload").Clicked() && wv != nil {
+				wv.Page().Reload()
+			}
+			ui.Box(c).Grow(1).MinWidth(0).Children(func() {
+				in := styledInput(c, p, &a.BrowserURL, "http://localhost:3000 or https://…  (↵)")
+				if in.Submitted() {
+					_ = a.OpenURL(a.BrowserURL)
 				}
-				if iconBtn(c, p, IconArrowRight, 12.5, false, "Forward").Clicked() && wv != nil {
-					wv.Page().GoForward()
-				}
-				if iconBtn(c, p, IconRefresh, 12.5, false, "Reload").Clicked() && wv != nil {
-					wv.Page().Reload()
-				}
-				ui.Box(c).Grow(1).MinWidth(0).Children(func() {
-					in := styledInput(c, p, &a.BrowserURL, "http://localhost:3000 or https://…  (↵)")
-					if in.Submitted() {
-						_ = a.OpenURL(a.BrowserURL)
-					}
-				})
-				if t != nil {
-					if toolbarPill(c, p, IconCamera, "Send to Chat", false, false).Clicked() {
-						if wv != nil {
-							if pPath, _, err := a.CaptureScreenshot(context.Background()); err == nil {
-								a.Engine.SubmitOrQueuePrompt(t.ID, "Inspect this live browser screenshot for any layout, alignment, spacing, or contrast issues.", nil, []agent.Attachment{{
-									Path: pPath, Name: filepath.Base(pPath), IsImage: true, Mime: "image/png",
-								}})
-								c.Toast("Sent browser screenshot to Kodo")
-							}
+			})
+			if t != nil {
+				if toolbarPill(c, p, IconCamera, "Send to Chat", false, false).Clicked() {
+					if wv != nil {
+						if pPath, _, err := a.CaptureScreenshot(context.Background()); err == nil {
+							a.Engine.SubmitOrQueuePrompt(t.ID, "Inspect this live browser screenshot for any layout, alignment, spacing, or contrast issues.", nil, []agent.Attachment{{
+								Path: pPath, Name: filepath.Base(pPath), IsImage: true, Mime: "image/png",
+							}})
+							c.Toast("Sent browser screenshot to Kodo")
 						}
 					}
 				}
-			})
+			}
+		})
 
 		if wv == nil {
 			ui.Column(c).Grow(1).FillWidth().AlignItems(ui.Center).Justify(ui.Center).Gap(8).Padding(28).Background(p.Canvas).Children(func() {
@@ -1486,8 +1491,8 @@ func (a *App) renderDockMediaStudio(c *ui.Context, p Palette, t *agent.Thread) {
 					} else {
 						ui.Row(c).Height(30).Padding(0, 14).Radius(7).Background(p.Muted).
 							AlignItems(ui.Center).Opacity(0.55).Children(func() {
-								ui.Text(c, btnLbl).FontSize(12).FontWeight(500).TextColor(p.MutedForeground)
-							})
+							ui.Text(c, btnLbl).FontSize(12).FontWeight(500).TextColor(p.MutedForeground)
+						})
 					}
 				})
 			})
@@ -1746,18 +1751,18 @@ func (a *App) renderDockSwarmTab(c *ui.Context, p Palette, t *agent.Thread) {
 						if a.ConfirmMergeThreadID == item.ID && !isBusy {
 							ui.Row(c).FillWidth().Padding(6, 8).Radius(6).Background(p.Card).Border(1, p.BorderStrong).
 								Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(6).Children(func() {
-									ui.Textf(c, "Squash-merge %s into base branch?", item.Branch).FontSize(11).TextColor(p.Foreground)
-									ui.Row(c).Gap(4).Children(func() {
-										if ghostBtn(c, p, "Cancel").Clicked() {
-											a.ConfirmMergeThreadID = ""
-										}
-										if primaryBtn(c, p, "Confirm").Clicked() {
-											a.ConfirmMergeThreadID = ""
-											a.Engine.MergeWorktree(item.ID)
-											c.Toast("Squash-merging " + item.Branch + "…")
-										}
-									})
+								ui.Textf(c, "Squash-merge %s into base branch?", item.Branch).FontSize(11).TextColor(p.Foreground)
+								ui.Row(c).Gap(4).Children(func() {
+									if ghostBtn(c, p, "Cancel").Clicked() {
+										a.ConfirmMergeThreadID = ""
+									}
+									if primaryBtn(c, p, "Confirm").Clicked() {
+										a.ConfirmMergeThreadID = ""
+										a.Engine.MergeWorktree(item.ID)
+										c.Toast("Squash-merging " + item.Branch + "…")
+									}
 								})
+							})
 						}
 					})
 				}
@@ -1780,23 +1785,23 @@ func (a *App) renderDockSwarmTab(c *ui.Context, p Palette, t *agent.Thread) {
 						snap := cp
 						ui.Row(c).FillWidth().Padding(7, 10).Radius(8).Background(p.Canvas).Border(1, p.Border).
 							Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).Children(func() {
-								ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-									ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-										ui.Text(c, snap.ID).Font(monoFont).FontSize(11).FontWeight(600).TextColor(p.Foreground)
-										ui.Text(c, snap.Label).FontSize(11.5).TextColor(p.ForegroundSoft).MaxLines(1)
-									})
-								ui.Text(c, formatRelativeTime(snap.CreatedAt)).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint)
+							ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+								ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+									ui.Text(c, snap.ID).Font(monoFont).FontSize(11).FontWeight(600).TextColor(p.Foreground)
+									ui.Text(c, snap.Label).FontSize(11.5).TextColor(p.ForegroundSoft).MaxLines(1)
 								})
-								if toolbarPill(c, p, IconRollback, "Restore", false, false).Clicked() {
-									if snap.TurnIndex >= 0 && snap.TurnIndex < len(t.Turns) {
-										a.RollbackTurnIdx = snap.TurnIndex
-										a.RollbackModalOpen = true
-									} else {
-										a.Engine.RollbackCheckpoint(t.ID, snap.ID)
-										c.Toast("Restored workspace files to " + snap.ID)
-									}
-								}
+								ui.Text(c, formatRelativeTime(snap.CreatedAt)).Font(monoFont).FontFeatures("tnum").FontSize(10).TextColor(p.Faint)
 							})
+							if toolbarPill(c, p, IconRollback, "Restore", false, false).Clicked() {
+								if snap.TurnIndex >= 0 && snap.TurnIndex < len(t.Turns) {
+									a.RollbackTurnIdx = snap.TurnIndex
+									a.RollbackModalOpen = true
+								} else {
+									a.Engine.RollbackCheckpoint(t.ID, snap.ID)
+									c.Toast("Restored workspace files to " + snap.ID)
+								}
+							}
+						})
 					}
 				})
 			}
