@@ -68,7 +68,10 @@ func main() {
 			Title:                "Kodo",
 			Width:                1320,
 			Height:               840,
-			MinWidth:             960,
+			// 700 holds the 3-pane layout minimum (sidebar 216 + divider 1 + chat 480).
+			// A larger minimum makes tiling compositors that ignore size hints
+			// (e.g. Hyprland) stretch a wider surface into a narrower tile and squish the UI.
+			MinWidth:             700,
 			MinHeight:            620,
 			StateKey:             "kodo-main-window",
 			TitleBarStyle:        mygo.TitleBarHidden,
