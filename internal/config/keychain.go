@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -230,71 +229,3 @@ func (linuxSecretToolStore) Delete(account string) error {
 	return nil
 }
 
-// windowsDPAPIStore encrypts each secret with Windows CurrentUser DPAPI via stdin so secrets are bound
-// to the logged-in Windows user account without CGO or command-line exposure.
-type windowsDPAPIStore struct{}
-
-func (windowsDPAPIStore) Available() bool {
-	_, err := exec.LookPath("powershell")
-	return err == nil
-}
-
-func (windowsDPAPIStore) blobPath(account string) string {
-	safe := strings.ReplaceAll(account, ":", "_")
-	return filepath.Join(DataDir(), "keystore", safe+".dpapi")
-}
-
-func (w windowsDPAPIStore) Put(account, secret string) error {
-	if !isSafeKeychainAccount(account) {
-		return errors.New("invalid keychain account name")
-	}
-	p := w.blobPath(account)
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-	defer cancel()
-	script := `Add-Type -AssemblyName System.Security; $s = [Console]::In.ReadToEnd(); $b = [Text.Encoding]::UTF8.GetBytes($s); $e = [Security.Cryptography.ProtectedData]::Protect($b, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); [Convert]::ToBase64String($e)`
-	cmd := exec.CommandContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", script)
-	cmd.Stdin = strings.NewReader(secret)
-	out, err := cmd.Output()
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(p, bytes.TrimSpace(out), 0o600); err != nil {
-		return err
-	}
-	got, err := w.Get(account)
-	if err != nil || got != secret {
-		return errors.New("dpapi readback verification failed")
-	}
-	return nil
-}
-
-func (w windowsDPAPIStore) Get(account string) (string, error) {
-	if !isSafeKeychainAccount(account) {
-		return "", errors.New("invalid keychain account name")
-	}
-	raw, err := os.ReadFile(w.blobPath(account))
-	if err != nil {
-		return "", err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-	defer cancel()
-	script := `Add-Type -AssemblyName System.Security; $b64 = [Console]::In.ReadToEnd().Trim(); $e = [Convert]::FromBase64String($b64); $d = [Security.Cryptography.ProtectedData]::Unprotect($e, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Out.Write([Text.Encoding]::UTF8.GetString($d))`
-	cmd := exec.CommandContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", script)
-	cmd.Stdin = bytes.NewReader(raw)
-	out, err := cmd.Output()
-	if err != nil {
-		return "", err
-	}
-	return string(out), nil
-}
-
-func (w windowsDPAPIStore) Delete(account string) error {
-	if !isSafeKeychainAccount(account) {
-		return nil
-	}
-	_ = os.Remove(w.blobPath(account))
-	return nil
-}

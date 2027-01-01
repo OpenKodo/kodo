@@ -16,6 +16,7 @@ import (
 
 	"github.com/OpenKodo/kodo/internal/config"
 	"github.com/OpenKodo/kodo/internal/gateway"
+	"github.com/OpenKodo/kodo/internal/procutil"
 	"github.com/OpenKodo/kodo/internal/skills"
 )
 
@@ -705,6 +706,7 @@ func execGrep(ctx context.Context, root, query, rel string) (string, error) {
 	} else {
 		cmd = exec.CommandContext(tctx, "grep", "-rn", "-e", query, "--", p)
 	}
+	procutil.HideWindow(cmd)
 	out, err := cmd.CombinedOutput()
 	if err != nil && len(out) == 0 {
 		return "no matches found", nil

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/OpenKodo/kodo/internal/config"
+	"github.com/OpenKodo/kodo/internal/procutil"
 )
 
 type DiffStat struct {
@@ -714,6 +715,7 @@ func runGitEnv(dir string, extraEnv []string, args ...string) (string, error) {
 		args[0] = strings.TrimSpace(args[0])
 	}
 	cmd := exec.Command("git", args...)
+	procutil.HideWindow(cmd)
 	cmd.Dir = dir
 	if len(extraEnv) > 0 {
 		cmd.Env = append(os.Environ(), extraEnv...)

@@ -1101,10 +1101,12 @@ func (a *App) renderTurnChangedFilesCard(c *ui.Context, p Palette, files []workt
 			})
 			if fRow.Clicked() {
 				// Select matching file in Side-by-Side Changes Dock and open it right beside the chat!
-				diffs := worktree.ParseSideBySideDiff(a.Engine.Config.Workspace)
-				if cur := a.Engine.ActiveThread(); cur != nil {
-					diffs = worktree.ParseSideBySideDiff(cur.Workspace)
+				cur := a.Engine.ActiveThread()
+				ws := a.Engine.Config.Workspace
+				if cur != nil && cur.Workspace != "" {
+					ws = cur.Workspace
 				}
+				diffs := a.cachedSideBySideDiff(ws, cur)
 				for di, df := range diffs {
 					if df.Path == fPath {
 						a.SelectedDiffIdx = di
@@ -1374,8 +1376,8 @@ func (a *App) renderRollbackDialog(c *ui.Context, p Palette) {
 			ui.Text(c, truncateSingle(turn.UserPrompt, 90)).FontSize(11.5).TextColor(p.MutedForeground)
 		})
 
-		// Concrete Affected-Files Preview List (eliminates blind rollback anxiety!)
-		affected := worktree.PreviewRollbackChanges(t.Workspace, turn.Snapshot)
+		// Concrete Affected-Files Preview List (cached asynchronously — zero git calls per frame!)
+		affected := a.cachedRollbackPreview(t.Workspace, turn.Snapshot)
 		if len(affected) > 0 {
 			ui.Column(c).FillWidth().Padding(8, 10).Radius(8).Background(p.Canvas).Border(1, p.Border).Gap(4).Children(func() {
 				ui.Textf(c, "Affected Workspace Files (%d)", len(affected)).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)

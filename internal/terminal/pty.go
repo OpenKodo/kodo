@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/OpenKodo/kodo/internal/procutil"
 	"github.com/creack/pty"
 )
 
@@ -42,6 +43,7 @@ func Start(dir string, onUpdate func()) (*Session, error) {
 	}
 
 	cmd := exec.Command(shell, "-i")
+	procutil.HideWindow(cmd)
 	cmd.Dir = resolved
 	cmd.Env = append(os.Environ(),
 		"TERM=xterm-256color",
@@ -66,6 +68,7 @@ func Start(dir string, onUpdate func()) (*Session, error) {
 
 	// Fallback for platforms where creack/pty is unsupported (e.g. Windows)
 	fbCmd := exec.Command(shell)
+	procutil.HideWindow(fbCmd)
 	fbCmd.Dir = resolved
 	stdin, err := fbCmd.StdinPipe()
 	if err != nil {

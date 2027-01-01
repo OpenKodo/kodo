@@ -266,23 +266,35 @@ type App struct {
 	CmdSelected int
 	CmdLastSel  int
 
-	// 120Hz Frame Cache for Git Diff & Status Docks (eliminates synchronous git subprocesses per frame)
-	cachedDiffKey        string
-	cachedDiffAt         time.Time
-	cachedDiffs          []worktree.FileDiff
-	cachedStatusKey      string
-	cachedStatusAt       time.Time
-	cachedStatus         worktree.DetailedGitStatus
-	cachedExplorerKey    string
-	cachedExplorerAt     time.Time
-	cachedExplorer       []worktree.ExplorerEntry
-	cachedPreviewKey     string
-	cachedPreviewAt      time.Time
-	cachedPreviewContent string
-	cachedPreviewLines   int
-	cachedPreviewBin     bool
-	cachedPreviewErr     error
-	cachedCommitDiffs    map[string][]worktree.FileDiff
+	// 120Hz Frame Cache for Git Diff & Status Docks (stale-while-revalidate async refresh)
+	cachedDiffKey           string
+	cachedDiffWS            string
+	cachedDiffAt            time.Time
+	cachedDiffLoading       string
+	cachedDiffs             []worktree.FileDiff
+	cachedStatusKey         string
+	cachedStatusWS          string
+	cachedStatusAt          time.Time
+	cachedStatusLoading     string
+	cachedStatus            worktree.DetailedGitStatus
+	cachedExplorerKey       string
+	cachedExplorerWS        string
+	cachedExplorerAt        time.Time
+	cachedExplorerLoading   string
+	cachedExplorer          []worktree.ExplorerEntry
+	cachedPreviewKey        string
+	cachedPreviewAt         time.Time
+	cachedPreviewLoading    string
+	cachedPreviewContent    string
+	cachedPreviewLines      int
+	cachedPreviewBin        bool
+	cachedPreviewErr        error
+	cachedCommitDiffs       map[string][]worktree.FileDiff
+	cachedCommitDiffLoading map[string]bool
+	cachedRollbackKey       string
+	cachedRollbackAt        time.Time
+	cachedRollbackLoading   string
+	cachedRollbackFiles     []worktree.DiffStat
 
 	Media *MediaCache
 }
@@ -364,6 +376,7 @@ func (a *App) InvalidateGitDockCache() {
 	a.cachedStatusKey = ""
 	a.cachedExplorerKey = ""
 	a.cachedPreviewKey = ""
+	a.cachedRollbackKey = ""
 }
 
 func (a *App) gitDockCacheSignature(ws string, t *agent.Thread) string {
@@ -378,9 +391,34 @@ func (a *App) cachedSideBySideDiff(ws string, t *agent.Thread) []worktree.FileDi
 	if a.cachedDiffKey == sig && time.Since(a.cachedDiffAt) < 1500*time.Millisecond {
 		return a.cachedDiffs
 	}
-	a.cachedDiffs = worktree.ParseSideBySideDiff(ws)
-	a.cachedDiffKey = sig
-	a.cachedDiffAt = time.Now()
+	if a.win == nil {
+		a.cachedDiffs = worktree.ParseSideBySideDiff(ws)
+		a.cachedDiffKey = sig
+		a.cachedDiffWS = ws
+		a.cachedDiffAt = time.Now()
+		return a.cachedDiffs
+	}
+	if a.cachedDiffWS != ws {
+		a.cachedDiffs = nil
+		a.cachedDiffWS = ws
+	}
+	if a.cachedDiffLoading != sig {
+		a.cachedDiffLoading = sig
+		go func() {
+			diffs := worktree.ParseSideBySideDiff(ws)
+			a.DispatchUI(func() {
+				if a.cachedDiffWS == ws || a.cachedDiffWS == "" {
+					a.cachedDiffs = diffs
+					a.cachedDiffKey = sig
+					a.cachedDiffWS = ws
+					a.cachedDiffAt = time.Now()
+				}
+				if a.cachedDiffLoading == sig {
+					a.cachedDiffLoading = ""
+				}
+			})
+		}()
+	}
 	return a.cachedDiffs
 }
 
@@ -389,27 +427,81 @@ func (a *App) cachedGitStatus(ws string, t *agent.Thread) worktree.DetailedGitSt
 	if a.cachedStatusKey == sig && time.Since(a.cachedStatusAt) < 1500*time.Millisecond {
 		return a.cachedStatus
 	}
-	a.cachedStatus = worktree.InspectGitStatus(ws)
-	a.cachedStatusKey = sig
-	a.cachedStatusAt = time.Now()
+	if a.win == nil {
+		a.cachedStatus = worktree.InspectGitStatus(ws)
+		a.cachedStatusKey = sig
+		a.cachedStatusWS = ws
+		a.cachedStatusAt = time.Now()
+		return a.cachedStatus
+	}
+	if a.cachedStatusWS != ws {
+		a.cachedStatus = worktree.DetailedGitStatus{}
+		a.cachedStatusWS = ws
+	}
+	if a.cachedStatusLoading != sig {
+		a.cachedStatusLoading = sig
+		go func() {
+			st := worktree.InspectGitStatus(ws)
+			a.DispatchUI(func() {
+				if a.cachedStatusWS == ws || a.cachedStatusWS == "" {
+					a.cachedStatus = st
+					a.cachedStatusKey = sig
+					a.cachedStatusWS = ws
+					a.cachedStatusAt = time.Now()
+				}
+				if a.cachedStatusLoading == sig {
+					a.cachedStatusLoading = ""
+				}
+			})
+		}()
+	}
 	return a.cachedStatus
 }
 
 func (a *App) cachedExplorerEntries(ws string, t *agent.Thread) []worktree.ExplorerEntry {
 	var collapsedKeys []string
+	collapsedCopy := make(map[string]bool, len(a.ExplorerCollapsed))
 	for k, v := range a.ExplorerCollapsed {
 		if v {
 			collapsedKeys = append(collapsedKeys, k)
+			collapsedCopy[k] = true
 		}
 	}
 	sort.Strings(collapsedKeys)
-	sig := fmt.Sprintf("%s|%t|%s|%s|%s", ws, a.ExplorerShowHidden, a.ExplorerFilter, strings.Join(collapsedKeys, ","), a.gitDockCacheSignature(ws, t))
+	showHidden := a.ExplorerShowHidden
+	filter := a.ExplorerFilter
+	sig := fmt.Sprintf("%s|%t|%s|%s|%s", ws, showHidden, filter, strings.Join(collapsedKeys, ","), a.gitDockCacheSignature(ws, t))
 	if a.cachedExplorerKey == sig && time.Since(a.cachedExplorerAt) < 1500*time.Millisecond {
 		return a.cachedExplorer
 	}
-	a.cachedExplorer = worktree.BuildExplorerEntries(ws, a.ExplorerCollapsed, a.ExplorerShowHidden, a.ExplorerFilter)
-	a.cachedExplorerKey = sig
-	a.cachedExplorerAt = time.Now()
+	if a.win == nil {
+		a.cachedExplorer = worktree.BuildExplorerEntries(ws, collapsedCopy, showHidden, filter)
+		a.cachedExplorerKey = sig
+		a.cachedExplorerWS = ws
+		a.cachedExplorerAt = time.Now()
+		return a.cachedExplorer
+	}
+	if a.cachedExplorerWS != ws {
+		a.cachedExplorer = nil
+		a.cachedExplorerWS = ws
+	}
+	if a.cachedExplorerLoading != sig {
+		a.cachedExplorerLoading = sig
+		go func() {
+			entries := worktree.BuildExplorerEntries(ws, collapsedCopy, showHidden, filter)
+			a.DispatchUI(func() {
+				if a.cachedExplorerWS == ws || a.cachedExplorerWS == "" {
+					a.cachedExplorer = entries
+					a.cachedExplorerKey = sig
+					a.cachedExplorerWS = ws
+					a.cachedExplorerAt = time.Now()
+				}
+				if a.cachedExplorerLoading == sig {
+					a.cachedExplorerLoading = ""
+				}
+			})
+		}()
+	}
 	return a.cachedExplorer
 }
 
@@ -418,27 +510,127 @@ func (a *App) cachedPreviewFile(ws, relPath string, maxLines int, t *agent.Threa
 	if a.cachedPreviewKey == sig && time.Since(a.cachedPreviewAt) < 1500*time.Millisecond {
 		return a.cachedPreviewContent, a.cachedPreviewLines, a.cachedPreviewBin, a.cachedPreviewErr
 	}
-	content, totalLines, isBin, err := worktree.ReadPreviewFile(ws, relPath, maxLines)
-	a.cachedPreviewContent = content
-	a.cachedPreviewLines = totalLines
-	a.cachedPreviewBin = isBin
-	a.cachedPreviewErr = err
-	a.cachedPreviewKey = sig
-	a.cachedPreviewAt = time.Now()
-	return content, totalLines, isBin, err
+	if a.win == nil {
+		content, totalLines, isBin, err := worktree.ReadPreviewFile(ws, relPath, maxLines)
+		a.cachedPreviewContent = content
+		a.cachedPreviewLines = totalLines
+		a.cachedPreviewBin = isBin
+		a.cachedPreviewErr = err
+		a.cachedPreviewKey = sig
+		a.cachedPreviewAt = time.Now()
+		return content, totalLines, isBin, err
+	}
+	if a.cachedPreviewLoading != sig {
+		a.cachedPreviewLoading = sig
+		go func() {
+			content, totalLines, isBin, err := worktree.ReadPreviewFile(ws, relPath, maxLines)
+			a.DispatchUI(func() {
+				a.cachedPreviewContent = content
+				a.cachedPreviewLines = totalLines
+				a.cachedPreviewBin = isBin
+				a.cachedPreviewErr = err
+				a.cachedPreviewKey = sig
+				a.cachedPreviewAt = time.Now()
+				if a.cachedPreviewLoading == sig {
+					a.cachedPreviewLoading = ""
+				}
+			})
+		}()
+	}
+	return a.cachedPreviewContent, a.cachedPreviewLines, a.cachedPreviewBin, a.cachedPreviewErr
 }
 
 func (a *App) cachedCommitDiff(ws, hash string) []worktree.FileDiff {
 	if a.cachedCommitDiffs == nil || len(a.cachedCommitDiffs) > 64 {
 		a.cachedCommitDiffs = map[string][]worktree.FileDiff{}
+		a.cachedCommitDiffLoading = map[string]bool{}
 	}
 	key := ws + "|" + hash
 	if diffs, ok := a.cachedCommitDiffs[key]; ok {
 		return diffs
 	}
-	diffs := worktree.CommitDiff(ws, hash)
-	a.cachedCommitDiffs[key] = diffs
-	return diffs
+	if a.win == nil {
+		diffs := worktree.CommitDiff(ws, hash)
+		a.cachedCommitDiffs[key] = diffs
+		return diffs
+	}
+	if a.cachedCommitDiffLoading == nil {
+		a.cachedCommitDiffLoading = map[string]bool{}
+	}
+	if !a.cachedCommitDiffLoading[key] {
+		a.cachedCommitDiffLoading[key] = true
+		go func() {
+			diffs := worktree.CommitDiff(ws, hash)
+			a.DispatchUI(func() {
+				if a.cachedCommitDiffs == nil {
+					a.cachedCommitDiffs = map[string][]worktree.FileDiff{}
+				}
+				a.cachedCommitDiffs[key] = diffs
+				delete(a.cachedCommitDiffLoading, key)
+			})
+		}()
+	}
+	return nil
+}
+
+func (a *App) cachedRollbackPreview(ws string, cp worktree.Checkpoint) []worktree.DiffStat {
+	sig := fmt.Sprintf("%s|%s|%s|%s", ws, cp.ID, cp.TreeHash, cp.RefHash)
+	if a.cachedRollbackKey == sig && time.Since(a.cachedRollbackAt) < 3*time.Second {
+		return a.cachedRollbackFiles
+	}
+	if a.win == nil {
+		a.cachedRollbackFiles = worktree.PreviewRollbackChanges(ws, cp)
+		a.cachedRollbackKey = sig
+		a.cachedRollbackAt = time.Now()
+		return a.cachedRollbackFiles
+	}
+	if a.cachedRollbackKey != sig {
+		a.cachedRollbackFiles = nil
+	}
+	if a.cachedRollbackLoading != sig {
+		a.cachedRollbackLoading = sig
+		go func() {
+			files := worktree.PreviewRollbackChanges(ws, cp)
+			a.DispatchUI(func() {
+				a.cachedRollbackFiles = files
+				a.cachedRollbackKey = sig
+				a.cachedRollbackAt = time.Now()
+				if a.cachedRollbackLoading == sig {
+					a.cachedRollbackLoading = ""
+				}
+			})
+		}()
+	}
+	return a.cachedRollbackFiles
+}
+
+// runAsyncGit runs a Git mutation off the UI thread, refreshes thread diff stats in the background,
+// and then updates dock caches and toast state safely back on the UI thread.
+func (a *App) runAsyncGit(tid, opName, okMsg string, onSuccess func(), fn func() error) {
+	if a.GitBusyOp != "" {
+		return
+	}
+	a.GitBusyOp = opName
+	go func() {
+		err := fn()
+		if err == nil && tid != "" {
+			a.Engine.RefreshThreadDiff(tid)
+		}
+		a.DispatchUI(func() {
+			a.GitBusyOp = ""
+			a.InvalidateGitDockCache()
+			if err != nil {
+				a.PendingToast = opName + " failed: " + err.Error()
+			} else {
+				if onSuccess != nil {
+					onSuccess()
+				}
+				if okMsg != "" {
+					a.PendingToast = okMsg
+				}
+			}
+		})
+	}()
 }
 
 func (a *App) OpenDock(tab DockTabKind) {

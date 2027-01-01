@@ -17,6 +17,7 @@ import (
 
 	"github.com/OpenKodo/kodo/internal/config"
 	"github.com/OpenKodo/kodo/internal/gateway"
+	"github.com/OpenKodo/kodo/internal/procutil"
 )
 
 type ServerConfig struct {
@@ -512,6 +513,7 @@ func LoadWorkspaceConfigs(workspace string) map[string]ServerConfig {
 
 func startServer(ctx context.Context, name string, cfg ServerConfig) (*stdioClient, []ToolInfo, error) {
 	cmd := exec.Command(cfg.Command, cfg.Args...)
+	procutil.HideWindow(cmd)
 	cmd.Env = os.Environ()
 	for k, v := range cfg.Env {
 		cmd.Env = append(cmd.Env, k+"="+v)
