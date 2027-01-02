@@ -228,4 +228,3 @@ func (linuxSecretToolStore) Delete(account string) error {
 	_ = exec.CommandContext(ctx, "secret-tool", "clear", "service", keychainService, "account", account).Run()
 	return nil
 }
-

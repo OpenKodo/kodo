@@ -520,20 +520,28 @@ func (a *App) cachedPreviewFile(ws, relPath string, maxLines int, t *agent.Threa
 		a.cachedPreviewAt = time.Now()
 		return content, totalLines, isBin, err
 	}
+	filePrefix := ws + "|" + relPath + "|"
+	if !strings.HasPrefix(a.cachedPreviewKey, filePrefix) {
+		a.cachedPreviewContent = ""
+		a.cachedPreviewLines = 0
+		a.cachedPreviewBin = false
+		a.cachedPreviewErr = nil
+	}
 	if a.cachedPreviewLoading != sig {
 		a.cachedPreviewLoading = sig
 		go func() {
 			content, totalLines, isBin, err := worktree.ReadPreviewFile(ws, relPath, maxLines)
 			a.DispatchUI(func() {
+				if a.cachedPreviewLoading != sig {
+					return
+				}
 				a.cachedPreviewContent = content
 				a.cachedPreviewLines = totalLines
 				a.cachedPreviewBin = isBin
 				a.cachedPreviewErr = err
 				a.cachedPreviewKey = sig
 				a.cachedPreviewAt = time.Now()
-				if a.cachedPreviewLoading == sig {
-					a.cachedPreviewLoading = ""
-				}
+				a.cachedPreviewLoading = ""
 			})
 		}()
 	}

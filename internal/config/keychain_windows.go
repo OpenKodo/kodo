@@ -7,12 +7,15 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"unsafe"
 )
 
 const cryptProtectUIForbidden = 0x1
+
+var emptyDPAPIByte byte
 
 type dataBlob struct {
 	cbData uint32
@@ -29,7 +32,7 @@ var (
 
 func bytesToBlob(b []byte) dataBlob {
 	if len(b) == 0 {
-		return dataBlob{}
+		return dataBlob{pbData: &emptyDPAPIByte}
 	}
 	return dataBlob{
 		cbData: uint32(len(b)),
@@ -59,6 +62,8 @@ func dpapiProtect(plain []byte) ([]byte, error) {
 		cryptProtectUIForbidden,
 		uintptr(unsafe.Pointer(&out)),
 	)
+	runtime.KeepAlive(plain)
+	runtime.KeepAlive(&in)
 	if r == 0 {
 		return nil, err
 	}
@@ -78,6 +83,8 @@ func dpapiUnprotect(cipher []byte) ([]byte, error) {
 		cryptProtectUIForbidden,
 		uintptr(unsafe.Pointer(&out)),
 	)
+	runtime.KeepAlive(cipher)
+	runtime.KeepAlive(&in)
 	if r == 0 {
 		return nil, err
 	}
