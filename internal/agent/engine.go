@@ -370,7 +370,6 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 			if t.CacheKey == "" {
 				t.CacheKey = computeCacheKey(t.ID, t.Messages[0].Content)
 			}
-			t.ChangedFiles, t.AddLines, t.DelLines = worktree.DiffSummary(t.Workspace)
 		}
 		e.Threads = saved.Threads
 		e.ActiveID = saved.ActiveID
@@ -378,6 +377,32 @@ func NewEngine(cfg *config.Config, onInvalidate func()) *Engine {
 			e.ActiveID = e.Threads[0].ID
 		}
 		go e.ReconnectMCP(context.Background())
+		go func() {
+			type workItem struct {
+				id string
+				ws string
+			}
+			e.mu.RLock()
+			items := make([]workItem, 0, len(e.Threads))
+			for _, t := range e.Threads {
+				if t.Workspace != "" {
+					items = append(items, workItem{id: t.ID, ws: t.Workspace})
+				}
+			}
+			e.mu.RUnlock()
+			for _, it := range items {
+				files, adds, dels := worktree.DiffSummary(it.ws)
+				e.mu.Lock()
+				for _, t := range e.Threads {
+					if t.ID == it.id && t.Workspace == it.ws {
+						t.ChangedFiles, t.AddLines, t.DelLines = files, adds, dels
+						break
+					}
+				}
+				e.mu.Unlock()
+			}
+			e.notify()
+		}()
 		return e
 	}
 
@@ -1233,11 +1258,25 @@ func (e *Engine) ClearThread(threadID string) {
 }
 
 func (e *Engine) RefreshThreadDiff(threadID string) {
-	e.mu.Lock()
+	e.mu.RLock()
+	ws := ""
 	for _, t := range e.Threads {
 		if t.ID == threadID {
-			t.ChangedFiles, t.AddLines, t.DelLines = worktree.DiffSummary(t.Workspace)
-			t.Branch = worktree.CurrentBranch(t.Workspace)
+			ws = t.Workspace
+			break
+		}
+	}
+	e.mu.RUnlock()
+	if ws == "" {
+		return
+	}
+	files, adds, dels := worktree.DiffSummary(ws)
+	branch := worktree.CurrentBranch(ws)
+	e.mu.Lock()
+	for _, t := range e.Threads {
+		if t.ID == threadID && t.Workspace == ws {
+			t.ChangedFiles, t.AddLines, t.DelLines = files, adds, dels
+			t.Branch = branch
 			break
 		}
 	}

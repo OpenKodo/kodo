@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/OpenKodo/kodo/internal/procutil"
 )
 
 type ProbeResult struct {
@@ -52,6 +54,7 @@ func Run(ctx context.Context, host, remoteDir, command string) (string, error) {
 	wrapped := fmt.Sprintf("cd %s && %s", shellQuoteDir(remoteDir), command)
 	args := append(baseArgs, wrapped)
 	cmd := exec.CommandContext(ctx, "ssh", args...)
+	procutil.HideWindow(cmd)
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf

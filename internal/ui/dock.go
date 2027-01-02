@@ -373,7 +373,8 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 			ui.Row(c).Gap(4).Children(func() {
 				if iconBtn(c, p, IconRefresh, 12.5, false, "Refresh diff").Clicked() && t != nil {
 					a.InvalidateGitDockCache()
-					a.Engine.RefreshThreadDiff(t.ID)
+					tid := t.ID
+					go a.Engine.RefreshThreadDiff(tid)
 				}
 				if toolbarPill(c, p, IconGitCommit, "Commit →", false, false).Clicked() {
 					a.InvalidateGitDockCache()
@@ -456,23 +457,24 @@ func (a *App) renderDockChangesTab(c *ui.Context, p Palette, t *agent.Thread) {
 					c.Toast("Quoted " + filepath.Base(active.Path) + " diff into chat")
 				}
 				if toolbarPill(c, p, IconPlus, "Stage", false, false).Clicked() {
-					if err := worktree.StageFile(ws, active.Path); err != nil {
-						c.Toast("Stage failed: " + err.Error())
-					} else {
-						a.InvalidateGitDockCache()
-						c.Toast("Staged " + filepath.Base(active.Path))
+					tid := ""
+					if t != nil {
+						tid = t.ID
 					}
+					filePath := active.Path
+					a.runAsyncGit(tid, "Stage", "Staged "+filepath.Base(filePath), nil, func() error {
+						return worktree.StageFile(ws, filePath)
+					})
 				}
 				if toolbarPill(c, p, IconRollback, "Revert", false, false).Clicked() {
-					if err := worktree.DiscardFile(ws, active.Path); err != nil {
-						c.Toast("Revert failed: " + err.Error())
-					} else {
-						a.InvalidateGitDockCache()
-						if t != nil {
-							a.Engine.RefreshThreadDiff(t.ID)
-						}
-						c.Toast("Reverted " + filepath.Base(active.Path))
+					tid := ""
+					if t != nil {
+						tid = t.ID
 					}
+					filePath := active.Path
+					a.runAsyncGit(tid, "Revert", "Reverted "+filepath.Base(filePath), nil, func() error {
+						return worktree.DiscardFile(ws, filePath)
+					})
 				}
 			})
 		})
@@ -655,15 +657,15 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 							}
 						})
 						if r.Clicked() && !isCur {
-							if err := worktree.SwitchOrCreateBranch(ws, bn, false); err != nil {
-								c.Toast("Checkout failed: " + err.Error())
-							} else {
-								a.InvalidateGitDockCache()
-								if t != nil {
-									a.Engine.RefreshThreadDiff(t.ID)
-								}
-								a.BranchPopoverOpen = false
+							tid := ""
+							if t != nil {
+								tid = t.ID
 							}
+							branchName := bn
+							a.BranchPopoverOpen = false
+							a.runAsyncGit(tid, "Checkout", "Switched to "+branchName, nil, func() error {
+								return worktree.SwitchOrCreateBranch(ws, branchName, false)
+							})
 						}
 					}
 					ui.Box(c).FillWidth().Height(1).Background(p.Border)
@@ -674,16 +676,17 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 							create = true
 						}
 						if create && strings.TrimSpace(a.NewBranchDraft) != "" {
-							if err := worktree.SwitchOrCreateBranch(ws, a.NewBranchDraft, true); err != nil {
-								c.Toast("Branch error: " + err.Error())
-							} else {
-								a.NewBranchDraft = ""
-								a.BranchPopoverOpen = false
-								a.InvalidateGitDockCache()
-								if t != nil {
-									a.Engine.RefreshThreadDiff(t.ID)
-								}
+							tid := ""
+							if t != nil {
+								tid = t.ID
 							}
+							newBranch := strings.TrimSpace(a.NewBranchDraft)
+							a.BranchPopoverOpen = false
+							a.runAsyncGit(tid, "Branch", "Created "+newBranch, func() {
+								a.NewBranchDraft = ""
+							}, func() error {
+								return worktree.SwitchOrCreateBranch(ws, newBranch, true)
+							})
 						}
 					})
 				})
@@ -693,51 +696,30 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 				if a.GitBusyOp != "" {
 					ui.Spinner(c).Size(12, 12)
 				}
-				runAsyncGit := func(opName, okMsg string, fn func() error) {
-					if a.GitBusyOp != "" {
-						return
-					}
-					a.GitBusyOp = opName
-					tid := ""
-					if t != nil {
-						tid = t.ID
-					}
-					go func() {
-						err := fn()
-						a.DispatchUI(func() {
-							a.GitBusyOp = ""
-							a.InvalidateGitDockCache()
-							if tid != "" {
-								a.Engine.RefreshThreadDiff(tid)
-							}
-							if err != nil {
-								a.PendingToast = opName + " failed: " + err.Error()
-							} else {
-								a.PendingToast = okMsg
-							}
-						})
-					}()
+				tid := ""
+				if t != nil {
+					tid = t.ID
 				}
 				if toolbarPill(c, p, nil, "Stash", a.GitBusyOp == "Stash", false).Clicked() {
-					runAsyncGit("Stash", a.tr("Stashed working tree", "已暂存当前工作区修改"), func() error {
+					a.runAsyncGit(tid, "Stash", a.tr("Stashed working tree", "已暂存当前工作区修改"), nil, func() error {
 						return worktree.StashSave(ws, "kodo stash")
 					})
 				}
 				if len(st.Stashes) > 0 {
 					if toolbarPill(c, p, nil, "Pop", a.GitBusyOp == "Pop", false).Clicked() {
-						runAsyncGit("Pop", a.tr("Restored stashed changes", "已恢复暂存修改"), func() error {
+						a.runAsyncGit(tid, "Pop", a.tr("Restored stashed changes", "已恢复暂存修改"), nil, func() error {
 							return worktree.StashPop(ws)
 						})
 					}
 				}
 				if toolbarPill(c, p, nil, "Pull", a.GitBusyOp == "Pull", false).Clicked() {
-					runAsyncGit("Pull", a.tr("Pulled latest", "已拉取最新代码"), func() error {
+					a.runAsyncGit(tid, "Pull", a.tr("Pulled latest", "已拉取最新代码"), nil, func() error {
 						_, err := worktree.GitPull(ws)
 						return err
 					})
 				}
 				if toolbarPill(c, p, nil, "Push", a.GitBusyOp == "Push", false).Clicked() {
-					runAsyncGit("Push", a.tr("Pushed branch", "已推送分支"), func() error {
+					a.runAsyncGit(tid, "Push", a.tr("Pushed branch", "已推送分支"), nil, func() error {
 						_, err := worktree.GitPush(ws)
 						return err
 					})
@@ -758,20 +740,19 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 					if k.Key == ui.KeyEnter && (k.Mods&ui.Cmd) != 0 {
 						msg := strings.TrimSpace(k.Text())
 						if msg != "" && (len(st.Staged) > 0 || len(st.Unstaged) > 0) {
-							if len(st.Staged) == 0 && len(st.Unstaged) > 0 {
-								_ = worktree.StageAll(ws)
+							tid := ""
+							if t != nil {
+								tid = t.ID
 							}
-							if err := worktree.CommitStaged(ws, msg); err != nil {
-								a.PendingToast = "Commit failed: " + err.Error()
-							} else {
-								k.SetText("")
+							stageAll := len(st.Staged) == 0 && len(st.Unstaged) > 0
+							a.runAsyncGit(tid, "Commit", "Committed changes", func() {
 								a.CommitMessageDraft = ""
-								a.InvalidateGitDockCache()
-								if t != nil {
-									a.Engine.RefreshThreadDiff(t.ID)
+							}, func() error {
+								if stageAll {
+									_ = worktree.StageAll(ws)
 								}
-								a.PendingToast = "Committed changes"
-							}
+								return worktree.CommitStaged(ws, msg)
+							})
 						}
 						return true
 					}
@@ -820,19 +801,21 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 				ui.Text(c, kbdMod("↵")).Font(monoFont).FontSize(10.5).TextColor(btnFg).Opacity(0.75).SingleLine()
 			})
 			if canCommit && commitBtn.Clicked() {
-				if len(st.Staged) == 0 && len(st.Unstaged) > 0 {
-					_ = worktree.StageAll(ws)
+				tid := ""
+				if t != nil {
+					tid = t.ID
 				}
-				if err := worktree.CommitStaged(ws, a.CommitMessageDraft); err != nil {
-					c.Toast("Commit failed: " + err.Error())
-				} else {
+				msg := a.CommitMessageDraft
+				branch := st.Branch
+				stageAll := len(st.Staged) == 0 && len(st.Unstaged) > 0
+				a.runAsyncGit(tid, "Commit", "Committed to "+branch, func() {
 					a.CommitMessageDraft = ""
-					a.InvalidateGitDockCache()
-					if t != nil {
-						a.Engine.RefreshThreadDiff(t.ID)
+				}, func() error {
+					if stageAll {
+						_ = worktree.StageAll(ws)
 					}
-					c.Toast("Committed to " + st.Branch)
-				}
+					return worktree.CommitStaged(ws, msg)
+				})
 			}
 		})
 
@@ -855,15 +838,22 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 						ui.Row(c).Grow(1).MinWidth(0).AlignItems(ui.Center).Gap(7).Children(func() {
 							if gitCheckbox(c, p, checked).Clicked() {
 								cbClicked = true
-								if !checked {
-									_ = worktree.StageFile(ws, item.Path)
-								} else {
-									_ = worktree.UnstageFile(ws, item.Path)
-								}
-								a.InvalidateGitDockCache()
+								tid := ""
 								if t != nil {
-									a.Engine.RefreshThreadDiff(t.ID)
+									tid = t.ID
 								}
+								filePath := item.Path
+								shouldStage := !checked
+								op := "Unstage"
+								if shouldStage {
+									op = "Stage"
+								}
+								a.runAsyncGit(tid, op, "", nil, func() error {
+									if shouldStage {
+										return worktree.StageFile(ws, filePath)
+									}
+									return worktree.UnstageFile(ws, filePath)
+								})
 							}
 							codeCol := p.Working
 							if item.Code == "A" || isStaged {
@@ -882,11 +872,14 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 						if hovered && !isStaged {
 							if iconBtn(c, p, IconRollback, 11.5, false, "Discard file changes").Clicked() {
 								discardClicked = true
-								_ = worktree.DiscardFile(ws, item.Path)
-								a.InvalidateGitDockCache()
+								tid := ""
 								if t != nil {
-									a.Engine.RefreshThreadDiff(t.ID)
+									tid = t.ID
 								}
+								filePath := item.Path
+								a.runAsyncGit(tid, "Discard", "", nil, func() error {
+									return worktree.DiscardFile(ws, filePath)
+								})
 							}
 						}
 					})
@@ -914,11 +907,13 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 					ui.Column(c).FillWidth().Gap(2).Children(func() {
 						ui.Row(c).FillWidth().Padding(2, 6).AlignItems(ui.Center).Gap(7).Children(func() {
 							if gitCheckbox(c, p, true).Clicked() {
-								_ = worktree.UnstageAll(ws)
-								a.InvalidateGitDockCache()
+								tid := ""
 								if t != nil {
-									a.Engine.RefreshThreadDiff(t.ID)
+									tid = t.ID
 								}
+								a.runAsyncGit(tid, "Unstage", "", nil, func() error {
+									return worktree.UnstageAll(ws)
+								})
 							}
 							ui.Textf(c, "Staged Changes (%d)", len(st.Staged)).FontSize(11.5).FontWeight(600).TextColor(p.MutedForeground)
 						})
@@ -933,11 +928,13 @@ func (a *App) renderDockCommitTab(c *ui.Context, p Palette, t *agent.Thread) {
 					ui.Row(c).FillWidth().Padding(2, 6).AlignItems(ui.Center).Gap(7).Children(func() {
 						if len(st.Unstaged) > 0 {
 							if gitCheckbox(c, p, false).Clicked() {
-								_ = worktree.StageAll(ws)
-								a.InvalidateGitDockCache()
+								tid := ""
 								if t != nil {
-									a.Engine.RefreshThreadDiff(t.ID)
+									tid = t.ID
 								}
+								a.runAsyncGit(tid, "Stage", "", nil, func() error {
+									return worktree.StageAll(ws)
+								})
 							}
 						}
 						ui.Textf(c, "Changes (%d)", len(st.Unstaged)).FontSize(11.5).FontWeight(600).TextColor(p.MutedForeground)
@@ -1778,8 +1775,13 @@ func (a *App) renderDockSwarmTab(c *ui.Context, p Palette, t *agent.Thread) {
 					ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 						ui.Textf(c, "PRE-TURN SNAPSHOTS (%d)", len(t.Checkpoints)).FontSize(10.5).FontWeight(600).TextColor(p.MutedForeground)
 						if toolbarPill(c, p, IconPlus, "Snapshot", false, false).Clicked() {
-							a.Engine.CreateManualCheckpoint(t.ID)
-							c.Toast("Saved workspace snapshot")
+							tid := t.ID
+							go func() {
+								a.Engine.CreateManualCheckpoint(tid)
+								a.DispatchUI(func() {
+									a.PendingToast = "Saved workspace snapshot"
+								})
+							}()
 						}
 					})
 					for idx, cp := range t.Checkpoints {
