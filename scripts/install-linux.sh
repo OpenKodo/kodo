@@ -6,6 +6,10 @@ set -euo pipefail
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEFAULT_PREFIX="$HOME/.local"
 PREFIX="${PREFIX:-$DEFAULT_PREFIX}"
+# The symlink and desktop launcher need paths independent of the working directory.
+if [[ "$PREFIX" != /* ]]; then
+  PREFIX="$PWD/$PREFIX"
+fi
 APP_DIR="$PREFIX/opt/kodo"
 BIN_DIR="$PREFIX/bin"
 if [[ "$PREFIX" == "$DEFAULT_PREFIX" ]]; then
